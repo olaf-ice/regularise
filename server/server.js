@@ -927,6 +927,83 @@ const upload = multer({
     fileFilter: fileFilter
 });
 
+/**
+ * Inspects the first 12 bytes of an uploaded file to verify its true binary signature.
+ * Prevents extension/MIME spoofing (e.g. HTML, scripts, or executables renamed to .jpg).
+ */
+function detectFileSignature(filePath) {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+        const buf = Buffer.alloc(12);
+        const bytesRead = fs.readSync(fd, buf, 0, 12, 0);
+        if (bytesRead >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+            return 'image/jpeg';
+        }
+        if (
+            bytesRead >= 8 &&
+            buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+            buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+        ) {
+            return 'image/png';
+        }
+        if (
+            bytesRead >= 12 &&
+            buf.toString('ascii', 0, 4) === 'RIFF' &&
+            buf.toString('ascii', 8, 12) === 'WEBP'
+        ) {
+            return 'image/webp';
+        }
+        if (bytesRead >= 5 && buf.toString('ascii', 0, 5) === '%PDF-') {
+            return 'application/pdf';
+        }
+        return null;
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
+function cleanupUploadedFiles(filesMap) {
+    if (!filesMap || typeof filesMap !== 'object') return;
+    for (const fileArr of Object.values(filesMap)) {
+        if (!Array.isArray(fileArr)) continue;
+        for (const f of fileArr) {
+            if (f && f.path) {
+                try { fs.unlinkSync(f.path); } catch (_) {}
+            }
+        }
+    }
+}
+
+function verifyUploadedMagicBytes(req, res, next) {
+    if (!req.files || typeof req.files !== 'object') return next();
+
+    for (const [fieldName, fileArr] of Object.entries(req.files)) {
+        if (!Array.isArray(fileArr)) continue;
+        for (const file of fileArr) {
+            let detectedMime = null;
+            try {
+                detectedMime = detectFileSignature(file.path);
+            } catch (_) {
+                detectedMime = null;
+            }
+
+            const isImageField = fieldName === 'passportPhoto';
+            const isValidImage = detectedMime === 'image/jpeg' || detectedMime === 'image/png' || detectedMime === 'image/webp';
+
+            if (!detectedMime || detectedMime !== file.mimetype || (isImageField && !isValidImage)) {
+                cleanupUploadedFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: isImageField
+                        ? 'Invalid photo file. Please upload a real JPEG, PNG, or WEBP image.'
+                        : 'Invalid or corrupted file detected. File contents do not match a valid image or PDF.'
+                });
+            }
+        }
+    }
+    next();
+}
+
 // Helper to save rider to Google Sheets (NON-BLOCKING)
 async function saveToGoogleSheets(rider) {
     const scriptUrl = process.env.GOOGLE_SCRIPT_URL;
@@ -1749,7 +1826,7 @@ app.post('/api/agent/upload-docs/:riderId', authenticateAgentToken, upload.field
     { name: 'insuranceDoc', maxCount: 1 },
     { name: 'ninDoc', maxCount: 1 },
     { name: 'healthInsuranceDoc', maxCount: 1 }
-]), async (req, res) => {
+]), verifyUploadedMagicBytes, async (req, res) => {
     try {
         const riderId = req.params.riderId;
         const rider = dbHelpers.getRiderById(riderId);
@@ -2408,7 +2485,7 @@ app.post('/api/profile/update/:riderId', authenticateToken, upload.fields([
     { name: 'ninDoc', maxCount: 1 },
     { name: 'advanceDirectiveDoc', maxCount: 1 },
     { name: 'healthInsuranceDoc', maxCount: 1 }
-]), async (req, res) => {
+]), verifyUploadedMagicBytes, async (req, res) => {
     try {
         const riderId = req.params.riderId;
         const targetRider = dbHelpers.getRiderById(riderId) || dbHelpers.findRiderByQuery(riderId);
@@ -2969,7 +3046,7 @@ app.post('/api/rider/update', authenticateToken, upload.fields([
     { name: 'ninDoc', maxCount: 1 },
     { name: 'medicalDirectiveDoc', maxCount: 1 },
     { name: 'healthInsuranceDoc', maxCount: 1 }
-]), async (req, res) => {
+]), verifyUploadedMagicBytes, async (req, res) => {
     try {
         const { 
             reference, 
