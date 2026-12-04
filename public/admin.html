@@ -887,8 +887,15 @@
 
             <!-- Agent Management Section -->
             <div id="agentsSection" style="margin-top: 4rem;">
-                <h1 style="margin-bottom: 0.5rem;">Agent Management</h1>
-                <p style="color: var(--text-muted); margin-bottom: 2rem;">Manage cyber café operators and local agents who onboard users.</p>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+                    <div>
+                        <h1 style="margin-bottom: 0.5rem;">Agent Management</h1>
+                        <p style="color: var(--text-muted); margin: 0;">Manage cyber café operators and local agents who onboard users.</p>
+                    </div>
+                    <button type="button" onclick="openAgentFormModal()" class="action-btn" style="border-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.12); font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 1rem;">
+                        📋 Standard Agent Form (PDF / Print)
+                    </button>
+                </div>
                 
                 <div style="display: flex; gap: 2rem; flex-wrap: wrap;">
                     <!-- Add Agent Form -->
@@ -5658,6 +5665,397 @@ Email: ${myvaultEmail}`;
             </div>
         </div>
     </div>
+
+    <!-- ============================================================
+         STANDARD FIELD AGENT ONBOARDING & KYC FORM MODAL
+         ============================================================ -->
+    <div id="agentFormModal" class="modal-overlay" style="display: none; align-items: center; justify-content: center; z-index: 100000;">
+        <div class="modal-content glass-card" style="max-width: 920px; width: 95%; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 16px; padding: 1.5rem; box-shadow: 0 25px 60px rgba(0,0,0,0.8);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.85rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <h3 style="margin: 0; font-size: 1.15rem; color: #38bdf8; display: flex; align-items: center; gap: 0.5rem;">
+                        <span>📋</span> Standard Field Agent Onboarding &amp; KYC Form
+                    </h3>
+                    <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem;">
+                        Official printable &amp; downloadable A4 form for cyber café &amp; field agent recruitment (Form MV-AGT-01).
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                    <button type="button" onclick="toggleAgentFormConfig()" class="action-btn" style="font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                        ✏️ Pre-Fill (Optional)
+                    </button>
+                    <button type="button" onclick="printAgentForm()" class="action-btn" style="border-color: #3b82f6; color: #60a5fa; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                        🖨️ Print Form
+                    </button>
+                    <button type="button" id="btnDownloadAgentFormPDF" onclick="downloadAgentFormPDF()" class="btn btn-primary" style="background: #10b981; border-color: #10b981; font-weight: 800; display: inline-flex; align-items: center; gap: 0.35rem;">
+                        💾 Download PDF
+                    </button>
+                    <button type="button" onclick="closeAgentFormModal()" class="action-btn">✖ Close</button>
+                </div>
+            </div>
+
+            <!-- Optional Pre-Fill Bar -->
+            <div id="agentFormConfigPanel" style="display: none; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 1rem; margin-bottom: 1rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Applicant Name (Optional)</label>
+                        <input type="text" id="afApplicantName" class="proposal-input-field" placeholder="Leave blank for paper form" oninput="renderAgentFormDocument()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Assigned Zone / State (Optional)</label>
+                        <input type="text" id="afZone" class="proposal-input-field" placeholder="e.g. Ikeja, Lagos State" oninput="renderAgentFormDocument()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Assigned Agent ID (Optional)</label>
+                        <input type="text" id="afAgentId" class="proposal-input-field" placeholder="e.g. AGT-10428" oninput="renderAgentFormDocument()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Commission / Tier Note</label>
+                        <input type="text" id="afCommission" class="proposal-input-field" value="Standard Field Partner Tier" oninput="renderAgentFormDocument()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live A4 Printable Sheet -->
+            <div style="max-height: 72vh; overflow-y: auto; padding: 0.5rem; background: rgba(0,0,0,0.35); border-radius: 8px;">
+                <div id="agentFormDocument" class="proposal-sheet" style="padding: 2rem 2.25rem; font-size: 0.85rem;">
+                    <!-- Populated by renderAgentFormDocument() -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openAgentFormModal() {
+            const modal = document.getElementById('agentFormModal');
+            if (!modal) return;
+            renderAgentFormDocument();
+            modal.style.display = 'flex';
+        }
+
+        function closeAgentFormModal() {
+            const modal = document.getElementById('agentFormModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function toggleAgentFormConfig() {
+            const panel = document.getElementById('agentFormConfigPanel');
+            if (!panel) return;
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function renderAgentFormDocument() {
+            const docEl = document.getElementById('agentFormDocument');
+            if (!docEl) return;
+
+            const appName = (document.getElementById('afApplicantName')?.value || '').trim();
+            const zone = (document.getElementById('afZone')?.value || '').trim();
+            const agentId = (document.getElementById('afAgentId')?.value || '').trim();
+            const commission = (document.getElementById('afCommission')?.value || 'Standard Field Partner Tier').trim();
+            const todayStr = new Date().toLocaleDateString('en-NG', { day: '2-digit', month: 'short', year: 'numeric' });
+            const blankLine = (w = '100%') => `<span style="display:inline-block; width:${w}; border-bottom:1px solid #64748b; height:16px; vertical-align:bottom;"></span>`;
+
+            docEl.innerHTML = `
+                <!-- Header -->
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid #0f172a; padding-bottom:12px; margin-bottom:14px; gap:16px;">
+                    <div style="flex:1;">
+                        <div style="font-size:0.72rem; font-weight:800; color:#0284c7; letter-spacing:0.08em; text-transform:uppercase;">
+                            MyVault Emergency &amp; Identity Network &bull; Nigeria
+                        </div>
+                        <h2 style="margin:4px 0 4px 0; font-size:1.28rem; font-weight:900; color:#0f172a; letter-spacing:-0.01em;">
+                            FIELD AGENT ONBOARDING, KYC &amp; AGREEMENT FORM
+                        </h2>
+                        <div style="font-size:0.76rem; color:#475569;">
+                            <strong>Form Ref:</strong> MV-AGT-01 &nbsp;|&nbsp; <strong>Issue Date:</strong> ${escapeHTML(todayStr)} &nbsp;|&nbsp; <strong>Tier:</strong> ${escapeHTML(commission)}
+                        </div>
+                        <div style="font-size:0.74rem; color:#64748b; margin-top:3px;">
+                            Portal: https://myvault.com.ng &nbsp;&bull;&nbsp; Support: myvaultng@gmail.com &nbsp;&bull;&nbsp; Tel: 09079131502
+                        </div>
+                    </div>
+                    <div style="width:92px; height:110px; border:1.5px dashed #475569; border-radius:6px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:0.68rem; color:#64748b; padding:6px; flex-shrink:0; background:#f8fafc;">
+                        AFFIX<br>RECENT<br>PASSPORT<br>PHOTO<br>(35x45mm)
+                    </div>
+                </div>
+
+                <!-- Section A -->
+                <div class="proposal-section-title" style="margin-top:8px;">
+                    <span>Section A: Applicant Personal &amp; Business Details</span>
+                    <span style="font-size:0.7rem; font-weight:600; color:#64748b;">BLOCK CAPITALS</span>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:10px;">
+                    <tr>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:55%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Full Legal Name (Surname First)</div>
+                            <div style="min-height:18px; font-weight:700; color:#0f172a; margin-top:2px;">${appName ? escapeHTML(appName) : '&nbsp;'}</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:25%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Date of Birth</div>
+                            <div style="min-height:18px; color:#64748b; margin-top:2px;">DD / MM / YYYY</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:20%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Gender</div>
+                            <div style="min-height:18px; margin-top:2px;">&#9744; M &nbsp;&nbsp; &#9744; F</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Cyber Café / Business / Outlet Name (If Applicable)</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Primary Phone (WhatsApp)</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Alternate Phone</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Email Address</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td colspan="2" style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Assigned Operational Zone / LGA / State</div>
+                            <div style="min-height:18px; font-weight:700; color:#0f172a; margin-top:2px;">${zone ? escapeHTML(zone) : '&nbsp;'}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Current Residential Address (House No, Street, Landmark, LGA, State)</div>
+                            <div style="min-height:20px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Business / Operating Location Address (If Different from Residential)</div>
+                            <div style="min-height:20px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- Section B & C -->
+                <div class="proposal-section-title">
+                    <span>Section B: Statutory KYC &amp; Identity Verification</span>
+                    <span style="font-size:0.7rem; font-weight:600; color:#64748b;">ATTACH ID COPY</span>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:10px;">
+                    <tr>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:34%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">National Identification Number (NIN)</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:33%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Bank Verification Number (BVN)</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:33%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Gov't ID Number</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <span style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase; margin-right:10px;">ID Type Submitted:</span>
+                            &#9744; NIN Slip / Card &nbsp;&nbsp;&nbsp; &#9744; Driver's License &nbsp;&nbsp;&nbsp; &#9744; Voter's Card (PVC) &nbsp;&nbsp;&nbsp; &#9744; Int'l Passport
+                        </td>
+                    </tr>
+                </table>
+
+                <div class="proposal-section-title">
+                    <span>Section C: Commission Settlement Bank Account</span>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:10px;">
+                    <tr>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:32%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Bank Name</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:28%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Account Number (10-Digit NUBAN)</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:40%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Account Holder Name</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- Section D -->
+                <div class="proposal-section-title">
+                    <span>Section D: Guarantor / Referee Attestation</span>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:10px;">
+                    <tr>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:45%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Guarantor Full Name</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:25%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Relationship / Occupation</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; width:30%;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Guarantor Phone Number</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Guarantor Residential / Office Address</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1;">
+                            <div style="font-size:0.68rem; color:#64748b; font-weight:700; text-transform:uppercase;">Guarantor Signature &amp; Date</div>
+                            <div style="min-height:18px; margin-top:2px;">&nbsp;</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- Section E -->
+                <div class="proposal-section-title">
+                    <span>Section E: Agent Code of Conduct &amp; NDPA 2023 Declaration</span>
+                </div>
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; font-size:0.74rem; color:#334155; line-height:1.45; margin-bottom:12px;">
+                    <ol style="margin:0; padding-left:16px;">
+                        <li><strong>Verification Integrity:</strong> I will physically verify each applicant's documents and capture accurate medical, emergency contact, and vehicle details.</li>
+                        <li><strong>NDPA 2023 Data Privacy:</strong> I will not screenshot, copy, retain, sell, or disclose any user's NIN, medical profile, or phone number outside the MyVault portal.</li>
+                        <li><strong>Fee &amp; Anti-Fraud Policy:</strong> I will charge only official MyVault rates. Falsified profiles or unauthorized charges result in immediate revocation and commission forfeiture.</li>
+                        <li><strong>Independent Partner Status:</strong> I operate as an authorized independent field partner and not an employee of MyVault.</li>
+                    </ol>
+                    <p style="margin:6px 0 0 0; font-weight:700; color:#0f172a;">
+                        I hereby certify that all information provided in this form is true, complete, and accurate.
+                    </p>
+                </div>
+
+                <!-- Section F: Signatures & Official Use -->
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:8px;">
+                    <div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
+                        <div style="font-size:0.7rem; font-weight:800; color:#0f172a; text-transform:uppercase; margin-bottom:18px;">
+                            Applicant Sign-Off
+                        </div>
+                        <div style="margin-bottom:10px;">Signature: ${blankLine('68%')}</div>
+                        <div>Date: ${blankLine('78%')}</div>
+                    </div>
+                    <div style="border:1.5px solid #0284c7; background:#f0f9ff; border-radius:6px; padding:10px;">
+                        <div style="font-size:0.7rem; font-weight:800; color:#0284c7; text-transform:uppercase; margin-bottom:8px;">
+                            For Official MyVault Admin Use Only
+                        </div>
+                        <div style="font-size:0.76rem; margin-bottom:6px;">
+                            <strong>Assigned Agent ID:</strong> ${agentId ? `<span style="font-weight:800; color:#0f172a;">${escapeHTML(agentId)}</span>` : blankLine('48%')}
+                        </div>
+                        <div style="font-size:0.76rem; margin-bottom:6px;">
+                            <strong>Portal Access:</strong> &#9744; Approved &nbsp; &#9744; PIN Issued &nbsp; &#9744; Rejected
+                        </div>
+                        <div style="font-size:0.76rem;">
+                            <strong>Admin Sign &amp; Date:</strong> ${blankLine('48%')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function printAgentForm() {
+            const docEl = document.getElementById('agentFormDocument');
+            if (!docEl || !docEl.innerHTML.trim()) {
+                renderAgentFormDocument();
+            }
+            const printWindow = window.open('', '_blank', 'width=920,height=850');
+            if (!printWindow) {
+                alert('Pop-up was blocked by browser. Please allow popups or use the "Download PDF" button.');
+                return;
+            }
+            printWindow.document.open();
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>MyVault Standard Field Agent Form (MV-AGT-01)</title>
+                    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+                    <style>
+                        @page { size: A4 portrait; margin: 10mm 12mm; }
+                        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                        body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; color: #0f172a; }
+                        .proposal-sheet { padding: 0 !important; box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; }
+                        .proposal-section-title { font-size: 9.5pt; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 2px solid #0f172a; padding-bottom: 2px; margin: 10px 0 6px 0; display: flex; align-items: center; justify-content: space-between; }
+                    </style>
+                </head>
+                <body>
+                    <div class="proposal-sheet">${docEl.innerHTML}</div>
+                    <script>
+                        window.onload = function() {
+                            setTimeout(function() { window.focus(); window.print(); }, 350);
+                        };
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+        }
+
+        async function downloadAgentFormPDF() {
+            const docEl = document.getElementById('agentFormDocument');
+            if (!docEl || !docEl.innerHTML.trim()) {
+                renderAgentFormDocument();
+            }
+            if (!window.html2canvas || !window.jspdf) {
+                alert('PDF generation libraries are still initializing. Please wait a moment and retry.');
+                return;
+            }
+
+            const btn = document.getElementById('btnDownloadAgentFormPDF');
+            const origHtml = btn ? btn.innerHTML : '💾 Download PDF';
+            if (btn) {
+                btn.innerHTML = '⏳ Generating PDF...';
+                btn.disabled = true;
+            }
+
+            try {
+                await new Promise(r => setTimeout(r, 150));
+                const canvas = await window.html2canvas(docEl, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+                const imgData = canvas.toDataURL('image/png', 1.0);
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+                const imgWidth = 210;
+                const pageHeight = 297;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+                if (imgHeight <= pageHeight) {
+                    pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight, '', 'FAST');
+                } else {
+                    let heightLeft = imgHeight;
+                    let position = 0;
+                    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, '', 'FAST');
+                    heightLeft -= pageHeight;
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, '', 'FAST');
+                        heightLeft -= pageHeight;
+                    }
+                }
+
+                const appName = (document.getElementById('afApplicantName')?.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+                const filename = appName ? `MyVault_Agent_Form_${appName}.pdf` : 'MyVault_Standard_Agent_Form_MV-AGT-01.pdf';
+                pdf.save(filename);
+            } catch (err) {
+                console.error('Agent Form PDF Error:', err);
+                alert('Failed to generate Agent Form PDF. Please try the "Print Form" button instead.');
+            } finally {
+                if (btn) {
+                    btn.innerHTML = origHtml;
+                    btn.disabled = false;
+                }
+            }
+        }
+    </script>
 
 </body>
 </html>
