@@ -1126,12 +1126,13 @@
                 banner.style.display = 'block';
                 const details = document.getElementById('clinicalAuditDetails');
                 if (details) {
+                    const esc = window.escapeHTML || (s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'));
                     details.innerHTML = `
-                        <div><strong>Clinician:</strong> ${audit.accessorName || 'Staff'} (${audit.role || 'Clinician'})</div>
-                        <div><strong>Facility:</strong> ${audit.facility || 'Emergency Center'}</div>
-                        <div><strong>Clinical Reason:</strong> ${audit.reason || 'Emergency Declaration'}</div>
+                        <div><strong>Clinician:</strong> ${esc(audit.accessorName || 'Staff')} (${esc(audit.role || 'Clinician')})</div>
+                        <div><strong>Facility:</strong> ${esc(audit.facility || 'Emergency Center')}</div>
+                        <div><strong>Clinical Reason:</strong> ${esc(audit.reason || 'Emergency Declaration')}</div>
                         <div style="margin-top: 0.35rem; font-size: 0.68rem; color: #a7f3d0;">
-                            🛡️ Audit Ref: <strong>${audit.auditId || 'MV-AUDIT'}</strong> · Logged: ${fmt(audit.accessedAt)} · Next of Kin Notified via SMS
+                            🛡️ Audit Ref: <strong>${esc(audit.auditId || 'MV-AUDIT')}</strong> · Logged: ${fmt(audit.accessedAt)} · Next of Kin Notified via SMS
                         </div>
                     `;
                 }
@@ -1303,34 +1304,35 @@
                 facilities = facilities.slice(0, 4);
 
                 let html = '';
+                const esc = window.escapeHTML || (s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'));
 
                 // Render Verified Hospitals first
                 if (verifiedHospitals && verifiedHospitals.length > 0) {
                     verifiedHospitals.slice(0, 3).forEach(h => {
                         const distStr = h.distKm ? `${h.distKm} km away` : 'Nearby';
                         const timeEst = h.distKm ? Math.max(1, Math.round(h.distKm * 2.5)) : 10;
-                        const caps = Array.isArray(h.capabilities) ? h.capabilities.slice(0, 3).join(' • ') : '';
+                        const caps = Array.isArray(h.capabilities) ? h.capabilities.slice(0, 3).map(esc).join(' • ') : '';
 
                         html += `
                             <div class="help-card hospital" style="border: 1px solid rgba(16, 185, 129, 0.4); background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(20, 24, 33, 0.6));">
                                 <div class="help-icon" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">🏥</div>
                                 <div class="help-info">
                                     <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                        <div class="help-name" style="color: white; font-weight: 800;">${h.name}</div>
+                                        <div class="help-name" style="color: white; font-weight: 800;">${esc(h.name)}</div>
                                         <span class="help-status" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4); font-size: 0.62rem; padding: 0.15rem 0.45rem;">
                                             🛡️ VERIFIED FACILITY
                                         </span>
                                     </div>
                                     <div class="help-meta" style="margin-top: 0.2rem;">
-                                        <span class="help-dist" style="color: #34d399;">${distStr}</span>
+                                        <span class="help-dist" style="color: #34d399;">${esc(distStr)}</span>
                                         <span>• ~${timeEst} min drive</span>
-                                        <span style="color: #fbbf24;">• ${h.traumaLevel || 'Level 1 Trauma'}</span>
+                                        <span style="color: #fbbf24;">• ${esc(h.traumaLevel || 'Level 1 Trauma')}</span>
                                     </div>
                                     ${caps ? `<div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 0.2rem;">${caps}</div>` : ''}
                                     <div class="help-actions" style="margin-top: 0.6rem;">
-                                        ${h.phone ? `<a href="tel:${h.phone}" class="btn-help call" style="border-color: #34d399; color: #34d399; font-weight: 800;">📞 ER: ${h.phone}</a>` : ''}
-                                        ${h.ambulanceLine && h.ambulanceLine !== h.phone ? `<a href="tel:${h.ambulanceLine}" class="btn-help call" style="border-color: #fbbf24; color: #fbbf24; font-weight: 800;">🚑 AMBULANCE</a>` : ''}
-                                        <a href="https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${h.latitude || lat},${h.longitude || lng}" target="_blank" class="btn-help nav" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4);">🗺️ NAVIGATE</a>
+                                        ${h.phone ? `<a href="tel:${encodeURIComponent(h.phone)}" class="btn-help call" style="border-color: #34d399; color: #34d399; font-weight: 800;">📞 ER: ${esc(h.phone)}</a>` : ''}
+                                        ${h.ambulanceLine && h.ambulanceLine !== h.phone ? `<a href="tel:${encodeURIComponent(h.ambulanceLine)}" class="btn-help call" style="border-color: #fbbf24; color: #fbbf24; font-weight: 800;">🚑 AMBULANCE</a>` : ''}
+                                        <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&destination=${encodeURIComponent(h.latitude || lat)},${encodeURIComponent(h.longitude || lng)}" target="_blank" class="btn-help nav" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4);">🗺️ NAVIGATE</a>
                                     </div>
                                 </div>
                             </div>
@@ -1345,20 +1347,20 @@
                     const distStr = f.dist.toFixed(1) + ' km away';
                     const timeStr = Math.max(1, Math.round(f.dist * 3)) + ' min drive';
                     
-                    const callBtnHtml = f.phone ? `<a href="tel:${f.phone}" class="btn-help call">📞 ${callText}</a>` : '';
+                    const callBtnHtml = f.phone ? `<a href="tel:${encodeURIComponent(f.phone)}" class="btn-help call">📞 ${callText}</a>` : '';
                     
                     html += `
                         <div class="help-card ${f.type}">
                             <div class="help-icon">${icon}</div>
                             <div class="help-info">
-                                <div class="help-name">${f.name}</div>
+                                <div class="help-name">${esc(f.name)}</div>
                                 <div class="help-meta">
-                                    <span class="help-dist">${distStr}</span>
+                                    <span class="help-dist">${esc(distStr)}</span>
                                     <span>• ${timeStr}</span>
                                 </div>
                                 <div class="help-actions">
                                     ${callBtnHtml}
-                                    <a href="https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${f.lat},${f.lng}" target="_blank" class="btn-help nav" style="${f.phone ? '' : 'flex: 1;'}">🗺️ ${navText}</a>
+                                    <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&destination=${encodeURIComponent(f.lat)},${encodeURIComponent(f.lng)}" target="_blank" class="btn-help nav" style="${f.phone ? '' : 'flex: 1;'}">🗺️ ${navText}</a>
                                 </div>
                             </div>
                         </div>
@@ -1367,33 +1369,34 @@
                 list.innerHTML = html;
             } catch(e) {
                 console.warn('Overpass network fallback notice:', e);
+                const esc = window.escapeHTML || (s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'));
                 if (verifiedHospitals && verifiedHospitals.length > 0) {
                     let vHtml = '';
                     verifiedHospitals.slice(0, 4).forEach(h => {
                         const distStr = h.distKm ? `${h.distKm} km away` : 'Nearby';
                         const timeEst = h.distKm ? Math.max(1, Math.round(h.distKm * 2.5)) : 10;
-                        const caps = Array.isArray(h.capabilities) ? h.capabilities.slice(0, 3).join(' • ') : '';
+                        const caps = Array.isArray(h.capabilities) ? h.capabilities.slice(0, 3).map(esc).join(' • ') : '';
 
                         vHtml += `
                             <div class="help-card hospital" style="border: 1px solid rgba(16, 185, 129, 0.4); background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(20, 24, 33, 0.6));">
                                 <div class="help-icon" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">🏥</div>
                                 <div class="help-info">
                                     <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                        <div class="help-name" style="color: white; font-weight: 800;">${h.name}</div>
+                                        <div class="help-name" style="color: white; font-weight: 800;">${esc(h.name)}</div>
                                         <span class="help-status" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4); font-size: 0.62rem; padding: 0.15rem 0.45rem;">
                                             🛡️ VERIFIED FACILITY
                                         </span>
                                     </div>
                                     <div class="help-meta" style="margin-top: 0.2rem;">
-                                        <span class="help-dist" style="color: #34d399;">${distStr}</span>
+                                        <span class="help-dist" style="color: #34d399;">${esc(distStr)}</span>
                                         <span>• ~${timeEst} min drive</span>
-                                        <span style="color: #fbbf24;">• ${h.traumaLevel || 'Level 1 Trauma'}</span>
+                                        <span style="color: #fbbf24;">• ${esc(h.traumaLevel || 'Level 1 Trauma')}</span>
                                     </div>
                                     ${caps ? `<div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 0.2rem;">${caps}</div>` : ''}
                                     <div class="help-actions" style="margin-top: 0.6rem;">
-                                        ${h.phone ? `<a href="tel:${h.phone}" class="btn-help call" style="border-color: #34d399; color: #34d399; font-weight: 800;">📞 ER: ${h.phone}</a>` : ''}
-                                        ${h.ambulanceLine && h.ambulanceLine !== h.phone ? `<a href="tel:${h.ambulanceLine}" class="btn-help call" style="border-color: #fbbf24; color: #fbbf24; font-weight: 800;">🚑 AMBULANCE</a>` : ''}
-                                        <a href="https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${h.latitude || lat},${h.longitude || lng}" target="_blank" class="btn-help nav" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4);">🗺️ NAVIGATE</a>
+                                        ${h.phone ? `<a href="tel:${encodeURIComponent(h.phone)}" class="btn-help call" style="border-color: #34d399; color: #34d399; font-weight: 800;">📞 ER: ${esc(h.phone)}</a>` : ''}
+                                        ${h.ambulanceLine && h.ambulanceLine !== h.phone ? `<a href="tel:${encodeURIComponent(h.ambulanceLine)}" class="btn-help call" style="border-color: #fbbf24; color: #fbbf24; font-weight: 800;">🚑 AMBULANCE</a>` : ''}
+                                        <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&destination=${encodeURIComponent(h.latitude || lat)},${encodeURIComponent(h.longitude || lng)}" target="_blank" class="btn-help nav" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4);">🗺️ NAVIGATE</a>
                                     </div>
                                 </div>
                             </div>
@@ -1406,14 +1409,18 @@
             }
         }
 
-        async function requestBrowserLocation() {
+        async function requestBrowserLocation(options = {}) {
             const list = document.getElementById('helpNetworkList');
-            if (!list) return;
+            if (!list && !options.silent) return;
 
-            list.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted); text-align:center; padding: 1rem;">Asking for location permission...</div>';
+            if (list && !options.silent) {
+                list.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted); text-align:center; padding: 1rem;">Asking for location permission...</div>';
+            }
 
             if (!navigator.geolocation) {
-                list.innerHTML = '<div style="font-size:0.75rem; color:var(--amber); text-align:center; padding: 1rem;">Geolocation is not supported by your browser.</div>';
+                if (list && !options.silent) {
+                    list.innerHTML = '<div style="font-size:0.75rem; color:var(--amber); text-align:center; padding: 1rem;">Geolocation is not supported by your browser.</div>';
+                }
                 return;
             }
 
@@ -1421,6 +1428,7 @@
                 async (position) => {
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
                     
                     let exactName = 'Current Scanner Location';
                     try {
@@ -1439,7 +1447,7 @@
                     if (locNameEl) {
                         locNameEl.textContent = exactName;
                         document.getElementById('locationCoords').textContent = exactName + ' (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
-                        document.getElementById('locationTime').textContent = '⏱ Captured: Just now';
+                        document.getElementById('locationTime').textContent = '⏱ Captured: Just now (High-Accuracy GPS)';
                         const ml = document.getElementById('mapsLink');
                         if (ml) {
                             ml.href = 'https://www.google.com/maps?q=' + lat + ',' + lng;
@@ -1447,10 +1455,29 @@
                         }
                     }
 
+                    // Auto-sync GPS to backend session so emergency contacts receive instant SMS with exact Google Maps pin
+                    const pathMatch = window.location.pathname.match(/\/emergency\/([^/?\s]+)/);
+                    const sid = (sessionData && sessionData.sessionId) || (pathMatch ? pathMatch[1] : null);
+                    if (sid && !window._gpsSynced) {
+                        window._gpsSynced = true;
+                        fetch(`/api/emergency/${sid}/update-gps`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                latitude: lat,
+                                longitude: lng,
+                                accuracy: accuracy,
+                                locationName: exactName
+                            })
+                        }).catch(e => console.warn('Could not sync GPS to server:', e));
+                    }
+
                     renderHelpNetwork(lat, lng);
                 },
                 (error) => {
-                    list.innerHTML = '<div style="font-size:0.75rem; color:var(--amber); text-align:center; padding: 1rem;">Location access denied or unavailable. Cannot fetch nearby help.</div>';
+                    if (list && !options.silent) {
+                        list.innerHTML = '<div style="font-size:0.75rem; color:var(--amber); text-align:center; padding: 1rem;">Location access denied or unavailable. Cannot fetch nearby help.</div>';
+                    }
                 },
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
@@ -1462,7 +1489,8 @@
             btn.disabled = true;
             btn.innerHTML = '⏳ Sending Alert...';
             try {
-                const res = await fetch('/api/sos/' + sessionData.riderId, { method: 'POST' });
+                const targetId = sessionData.sessionId || sessionData.riderId;
+                const res = await fetch('/api/sos/' + encodeURIComponent(targetId), { method: 'POST' });
                 const d = await res.json();
                 if (d.success) {
                     btn.innerHTML = '✅ NEXT OF KIN ALERTED';
@@ -1690,6 +1718,13 @@
                 if (loadingState) loadingState.style.display = 'none';
                 if (errorState) errorState.style.display = 'none';
                 if (mainContent) mainContent.style.display = 'block';
+
+                // Automatically attempt high-accuracy GPS capture to dispatch live location pin to emergency contacts
+                if (navigator.geolocation) {
+                    try {
+                        requestBrowserLocation({ silent: true });
+                    } catch (_) {}
+                }
 
             } catch(err) {
                 console.error('Session loading error:', err);

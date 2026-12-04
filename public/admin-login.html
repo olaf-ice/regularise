@@ -308,19 +308,18 @@
             showAlert('Your administrator session has expired or is invalid. Please sign in again.', 'error');
         }
 
-        // Auto-check if existing valid session exists
+        // Auto-check if existing valid session exists (validates via HttpOnly cookie or stored token)
         const existingToken = localStorage.getItem('adminToken');
-        if (existingToken) {
-            fetch('/api/admin/notifications', {
-                headers: { 'Authorization': `Bearer ${existingToken}` }
-            }).then(res => {
-                if (res.ok) {
-                    window.location.replace('/admin');
-                } else {
-                    localStorage.removeItem('adminToken');
-                }
-            }).catch(() => {});
-        }
+        fetch('/api/admin/notifications', {
+            headers: existingToken ? { 'Authorization': `Bearer ${existingToken}` } : {},
+            credentials: 'same-origin'
+        }).then(res => {
+            if (res.ok) {
+                window.location.replace('/admin');
+            } else if (existingToken) {
+                localStorage.removeItem('adminToken');
+            }
+        }).catch(() => {});
 
         function showAlert(message, type = 'error') {
             alertBox.textContent = message;

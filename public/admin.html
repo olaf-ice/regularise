@@ -522,6 +522,7 @@
                 <span>MYVAULT ADMIN <span id="adminRequestBadge" class="status-badge status-pending" style="display:none; margin-left: 10px; cursor: pointer; font-size: 0.7rem;" title="Pending Requests">0</span></span>
             </div>
             <div>
+                <button onclick="downloadMarketReportPDF(event)" class="action-btn" style="border-color: #a855f7; color: #c084fc; font-weight: 700; background: rgba(168, 85, 247, 0.1);">📊 Download Market Report (PDF)</button>
                 <button onclick="downloadConditionsSatisfiedPDF(event)" class="action-btn" style="border-color: #10b981; color: #34d399; font-weight: 800; background: rgba(16, 185, 129, 0.1);">✅ Download Certificate (All Conditions Satisfied)</button>
                 <button onclick="downloadConsentNoticePDF(event)" class="action-btn" style="border-color: #38bdf8; color: #38bdf8; font-weight: 700;">⚖️ Download Consent Notice (PDF)</button>
                 <button onclick="downloadIntakeFormPDF(event)" class="action-btn" style="border-color: var(--primary); color: var(--primary); font-weight: 700;">📋 Download Registration Form (PDF)</button>
@@ -533,6 +534,9 @@
         <div class="nav-quick-tabs">
             <a href="#clinicalAuditSection" class="nav-quick-tab active">
                 <span>🚨</span> Clinical Audit &amp; Emergency Command
+            </a>
+            <a href="#marketReportSection" class="nav-quick-tab" style="border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe;">
+                <span>📊</span> Market &amp; Competitor Intelligence
             </a>
             <a href="#hospitalsSection" class="nav-quick-tab">
                 <span>🏥</span> Verified Hospitals
@@ -1204,7 +1208,178 @@
                 </div>
             </div>
         </div>
-        
+
+        <!-- 📊 Nigeria Market & Competitor Intelligence Section -->
+        <div id="marketReportSection" style="margin-bottom: 3.5rem; background: linear-gradient(145deg, rgba(168, 85, 247, 0.04), rgba(20, 24, 33, 0.92)); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 16px; padding: 1.75rem; box-shadow: 0 12px 40px rgba(0,0,0,0.35);">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 1.25rem;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
+                        <h2 style="margin: 0; font-size: 1.35rem; font-weight: 800; color: #f8fafc;">📊 Nigeria Market &amp; Competitor Intelligence</h2>
+                        <span style="background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase;">Strategic Positioning</span>
+                    </div>
+                    <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">
+                        Consolidated comparative matrix analyzing MyVault against Nigerian emergency responders, transport QR monitoring schemes, and identity verification systems.
+                    </p>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button onclick="downloadMarketReportPDF(event)" class="action-btn" style="border-color: #a855f7; color: #c084fc; font-weight: 800; background: rgba(168, 85, 247, 0.15); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem;">
+                        <span>📥</span> Download PDF Report
+                    </button>
+                    <button onclick="exportMarketReportCSV()" class="action-btn" style="border-color: #10b981; color: #34d399; font-weight: 700; background: rgba(16, 185, 129, 0.1); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem;">
+                        <span>📊</span> Export CSV
+                    </button>
+                    <button onclick="printMarketReport()" class="action-btn" style="border-color: #38bdf8; color: #38bdf8; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem;">
+                        <span>🖨️</span> Print View
+                    </button>
+                </div>
+            </div>
+
+            <!-- Printable & Viewable Matrix Container -->
+            <div id="marketReportTableContainer" style="overflow-x: auto; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; background: rgba(0, 0, 0, 0.35); margin-bottom: 1.5rem;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.84rem; text-align: left; min-width: 860px;">
+                    <thead>
+                        <tr style="background: rgba(15, 23, 42, 0.95); border-bottom: 2px solid rgba(255, 255, 255, 0.12);">
+                            <th style="padding: 0.9rem 1rem; color: #cbd5e1; width: 22%;">Capability / Dimension</th>
+                            <th style="padding: 0.9rem 1rem; color: #34d399; background: rgba(16, 185, 129, 0.12); border-left: 2px solid #10b981; border-right: 2px solid #10b981; width: 22%;">🛡️ MyVault</th>
+                            <th style="padding: 0.9rem 1rem; color: #94a3b8; width: 19%;">🚑 Pre-Hospital &amp; Health-Tech<br><small style="color: #64748b; font-weight: normal;">(ERA, LifeBank, ResQ)</small></th>
+                            <th style="padding: 0.9rem 1rem; color: #94a3b8; width: 19%;">🛵 Transport &amp; Union Schemes<br><small style="color: #64748b; font-weight: normal;">(SafeRide, NUDRMON, VIS)</small></th>
+                            <th style="padding: 0.9rem 1rem; color: #94a3b8; width: 18%;">🆔 B2B Identity Verification<br><small style="color: #64748b; font-weight: normal;">(VerifyMe, Youverify)</small></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Section: Emergency & Life Safety -->
+                        <tr style="background: rgba(168, 85, 247, 0.08); font-weight: 800; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: #c084fc;">
+                            <td colspan="5" style="padding: 0.55rem 1rem;">🚨 Emergency &amp; Life-Saving Features</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">App-Free Bystander Scan</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Standard phone camera)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (App download required)</td>
+                            <td style="padding: 0.75rem 1rem; color: #34d399;">✅ Yes (Vehicle QR scan)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (API / Backend only)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Instant Next-of-Kin SMS + GPS</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Auto-broadcast on scan)</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Manual triage/dispatch)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (None)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (None)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Level 1 Medical Data Minimization</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Blood/allergies visible, NIN locked)</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Stored in user app)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (No clinical data tracked)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (No clinical data tracked)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Verified Trauma Hospital Directory</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (UCH, LUTH, NHA, FMC 24/7 lines)</td>
+                            <td style="padding: 0.75rem 1rem; color: #34d399;">✅ Yes (Ambulance receiving centers)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (None)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (None)</td>
+                        </tr>
+
+                        <!-- Section: Physical Hardware -->
+                        <tr style="background: rgba(168, 85, 247, 0.08); font-weight: 800; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: #c084fc;">
+                            <td colspan="5" style="padding: 0.55rem 1rem;">🪪 Physical Assets &amp; Road Realities</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Crash Helmet &amp; Windshield Stickers</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Reflective weatherproof decals)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Taxi body stickers only)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Physical Smart PVC ID Card</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Wallet-sized smart ID)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Paper union slips / ID)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Anti-Screenshot &amp; Dynamic Security</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Live CVV token + age detection)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (Static; easily copied/counterfeited)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                        </tr>
+
+                        <!-- Section: Road Regulatory -->
+                        <tr style="background: rgba(168, 85, 247, 0.08); font-weight: 800; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: #c084fc;">
+                            <td colspan="5" style="padding: 0.55rem 1rem;">👮 Checkpoints &amp; Statutory Compliance</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Digital Document Vault (License, Papers, NIN)</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (AES-256 encrypted digital vault)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Union dues receipts only)</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Backend enterprise lookup)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">14-Day Proactive Expiry SMS Alerts</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Automated 24h cron checks)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Police &amp; VIO Harassment Protection</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Instant officer verification portal)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Union dispute resolution)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                        </tr>
+
+                        <!-- Section: Distribution & Model -->
+                        <tr style="background: rgba(168, 85, 247, 0.08); font-weight: 800; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: #c084fc;">
+                            <td colspan="5" style="padding: 0.55rem 1rem;">💼 Business Model &amp; Distribution</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">Field Agent Network &amp; Commissions</td>
+                            <td style="padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); color: #34d399; font-weight: 700; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">✅ Yes (Dedicated agent app &amp; dashboard)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No</td>
+                            <td style="padding: 0.75rem 1rem; color: #fbbf24;">⚠️ Partial (Union toll collectors)</td>
+                            <td style="padding: 0.75rem 1rem; color: #f87171;">❌ No (Digital enterprise sales)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.85rem 1rem; font-weight: 800;">Strategic Positioning in Nigeria</td>
+                            <td style="padding: 0.85rem 1rem; background: rgba(16, 185, 129, 0.1); color: #34d399; font-weight: 800; border-left: 2px solid #10b981; border-right: 2px solid #10b981;">All-in-one Emergency Life Safety + Road Compliance ID</td>
+                            <td style="padding: 0.85rem 1rem; color: #cbd5e1;">Pre-hospital ambulance dispatch &amp; logistics</td>
+                            <td style="padding: 0.85rem 1rem; color: #cbd5e1;">Government transit regulation &amp; union dues</td>
+                            <td style="padding: 0.85rem 1rem; color: #cbd5e1;">Developer KYC API background verification</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Strategic Growth Pillars Cards -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
+                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem;">
+                    <div style="font-size: 1.25rem; margin-bottom: 0.5rem;">🚔</div>
+                    <h4 style="margin: 0 0 0.35rem 0; font-size: 0.95rem; color: #f8fafc;">FRSC &amp; Police Partnership</h4>
+                    <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.45;">
+                        Position MyVault QR as the official crash-site rapid identification credential for Federal Road Safety Corps (FRSC 122) ambulance triage teams.
+                    </p>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem;">
+                    <div style="font-size: 1.25rem; margin-bottom: 0.5rem;">🛵</div>
+                    <h4 style="margin: 0 0 0.35rem 0; font-size: 0.95rem; color: #f8fafc;">Logistics Fleet B2B Sales</h4>
+                    <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.45;">
+                        Direct B2B subscriptions to courier &amp; food delivery fleets (GIGL, Chowdeck, Glovo, Kwik) to reduce corporate accident liability and protect couriers.
+                    </p>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 1.25rem;">
+                    <div style="font-size: 1.25rem; margin-bottom: 0.5rem;">🏥</div>
+                    <h4 style="margin: 0 0 0.35rem 0; font-size: 0.95rem; color: #f8fafc;">HMO &amp; Emergency Waivers</h4>
+                    <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.45;">
+                        Bundle MyVault with health insurance providers (Hygeia, Reliance HMO) to guarantee immediate emergency admission deposit waivers at accredited trauma centers.
+                    </p>
+                </div>
+            </div>
+        </div>
+
         <footer style="margin-top: 2rem; padding: 2rem 0; text-align: center; font-size: 0.875rem; color: var(--text-muted);">
             &copy; 2026 MyVault Verification Ecosystem. All rights reserved. &middot; 
             <a href="terms.html" style="color: var(--text-muted);">Terms of Service</a> &middot; 
@@ -1260,28 +1435,28 @@
         let adminToken = localStorage.getItem('adminToken');
         const baseUrl = window.location.protocol === 'file:' ? 'https://myvault.com.ng' : '';
 
-        // Safe token validation on boot
-        if (adminToken) {
-            fetch(`${baseUrl}/api/admin/notifications`, {
-                headers: { 'Authorization': `Bearer ${adminToken}` }
-            }).then(res => {
-                if (res.ok) {
-                    showDashboard();
-                } else {
-                    console.warn('Stored token is invalid or expired. Resetting session.');
-                    localStorage.removeItem('adminToken');
-                    adminToken = null;
-                    document.getElementById('loginOverlay').style.display = 'flex';
-                    document.getElementById('dashboardContent').style.display = 'none';
-                }
-            }).catch(() => {
-                // If offline or network error, let user see dashboard if they were previously logged in or prompt login
+        // Safe token validation on boot (validates via HttpOnly cookie or stored token)
+        fetch(`${baseUrl}/api/admin/notifications`, {
+            headers: adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {},
+            credentials: 'include'
+        }).then(res => {
+            if (res.ok) {
                 showDashboard();
-            });
-        } else {
-            document.getElementById('loginOverlay').style.display = 'flex';
-            document.getElementById('dashboardContent').style.display = 'none';
-        }
+            } else {
+                console.warn('Admin session invalid or expired.');
+                localStorage.removeItem('adminToken');
+                adminToken = null;
+                document.getElementById('loginOverlay').style.display = 'flex';
+                document.getElementById('dashboardContent').style.display = 'none';
+            }
+        }).catch(() => {
+            // If offline, attempt dashboard display if token is present
+            if (adminToken) showDashboard();
+            else {
+                document.getElementById('loginOverlay').style.display = 'flex';
+                document.getElementById('dashboardContent').style.display = 'none';
+            }
+        });
 
         async function adminLogin() {
             const usernameInput = document.getElementById('adminUsername');
@@ -3073,6 +3248,265 @@
                 btn.disabled = false;
             }
         }
+    }
+
+    // ── Nigeria Market & Competitor Intelligence Handlers ──────────────────
+    async function downloadMarketReportPDF(event) {
+        let btn = null;
+        let origText = '';
+        if (event && event.target) {
+            btn = event.target;
+            origText = btn.innerHTML;
+            btn.innerHTML = '⏳ Generating PDF...';
+            btn.disabled = true;
+        }
+
+        if (!window.html2canvas || !window.jspdf) {
+            alert('PDF generation libraries are loading. Please try again in a moment.');
+            if (btn) { btn.innerHTML = origText; btn.disabled = false; }
+            return;
+        }
+
+        try {
+            const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            const refCode = 'MV-MKT-' + Math.floor(100000 + Math.random() * 900000);
+
+            const container = document.createElement('div');
+            container.style.position = 'fixed';
+            container.style.left = '-9999px';
+            container.style.top = '0';
+            container.style.width = '1120px'; // A4 Landscape width
+            container.style.background = '#ffffff';
+            container.style.color = '#0f172a';
+            container.style.fontFamily = "'Inter', Arial, sans-serif";
+            container.style.padding = '36px 42px';
+            container.style.boxSizing = 'border-box';
+            container.style.zIndex = '-9999';
+
+            container.innerHTML = `
+            <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.35; font-size: 10px; border: 3px double #7c3aed; padding: 22px; border-radius: 8px;">
+                <!-- Header -->
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #7c3aed; padding-bottom: 12px; margin-bottom: 14px;">
+                    <div>
+                        <div style="font-size: 11px; font-weight: 800; color: #7c3aed; letter-spacing: 0.15em; text-transform: uppercase;">MYVAULT TECHNOLOGIES &bull; STRATEGIC INTELLIGENCE DIVISION</div>
+                        <div style="font-size: 22px; font-weight: 900; color: #0f172a; margin-top: 4px; letter-spacing: -0.01em;">NIGERIA MARKET &amp; COMPETITOR INTELLIGENCE</div>
+                        <div style="font-size: 11px; font-weight: 700; color: #059669; margin-top: 2px;">Comprehensive Landscape Analysis: Emergency Healthcare, Transport QR &amp; Identity Verification</div>
+                    </div>
+                    <div style="text-align: right; font-size: 9px; color: #64748b;">
+                        <div>Ref: <strong>${refCode}</strong></div>
+                        <div>Date: <strong>${todayStr}</strong></div>
+                        <div style="margin-top: 4px; background: #f3e8ff; color: #7c3aed; padding: 3px 8px; border-radius: 4px; font-weight: 800; display: inline-block;">EXECUTIVE BRIEF</div>
+                    </div>
+                </div>
+
+                <!-- Matrix Table -->
+                <table style="width: 100%; border-collapse: collapse; font-size: 9.2px; margin-bottom: 14px;">
+                    <thead>
+                        <tr style="background: #0f172a; color: #ffffff;">
+                            <th style="padding: 7px 10px; text-align: left; width: 22%;">Dimension / Capability</th>
+                            <th style="padding: 7px 10px; text-align: left; width: 22%; background: #059669; color: #ffffff;">🛡️ MYVAULT</th>
+                            <th style="padding: 7px 10px; text-align: left; width: 19%;">🚑 Pre-Hospital / Health-Tech<br><small style="color: #cbd5e1; font-weight: normal;">(ERA, LifeBank, ResQ)</small></th>
+                            <th style="padding: 7px 10px; text-align: left; width: 19%;">🛵 Transport &amp; Union Schemes<br><small style="color: #cbd5e1; font-weight: normal;">(SafeRide, NUDRMON)</small></th>
+                            <th style="padding: 7px 10px; text-align: left; width: 18%;">🆔 B2B Identity Verification<br><small style="color: #cbd5e1; font-weight: normal;">(VerifyMe, Youverify)</small></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background: #f5f3ff; font-weight: 800; color: #6d28d9; text-transform: uppercase; font-size: 8.5px;">
+                            <td colspan="5" style="padding: 4px 8px;">1. Emergency &amp; Life Safety Features</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">App-Free Bystander Scan</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Standard camera)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO (Requires app)</td>
+                            <td style="padding: 5px 8px; color: #047857;">&#10004; YES (Vehicle QR)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO (API only)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Instant Next-of-Kin SMS + GPS</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Instant auto-broadcast)</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (Manual dispatch)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Level 1 Medical Minimization</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Blood/Allergy visible; NIN locked)</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (App only)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Verified Trauma Hospitals</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (UCH, LUTH, NHA 24/7 lines)</td>
+                            <td style="padding: 5px 8px; color: #047857;">&#10004; YES (Ambulance partners)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+
+                        <tr style="background: #f5f3ff; font-weight: 800; color: #6d28d9; text-transform: uppercase; font-size: 8.5px;">
+                            <td colspan="5" style="padding: 4px 8px;">2. Physical Assets &amp; Road Form Factors</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Crash Helmet / Windshield Decals</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Reflective weatherproof stickers)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (Cab stickers only)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Physical Smart PVC ID Card</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Wallet smart credential)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (Paper slip)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Anti-Screenshot / Dynamic Token</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Live CVV token + stale scan alert)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO (Static; easy to clone)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+
+                        <tr style="background: #f5f3ff; font-weight: 800; color: #6d28d9; text-transform: uppercase; font-size: 8.5px;">
+                            <td colspan="5" style="padding: 4px 8px;">3. Regulatory Compliance &amp; Checkpoints</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Digital Document Vault (Papers/License)</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (AES-256 encrypted storage)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (Union permits only)</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (Enterprise KYC)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">14-Day Document Expiry Alerts</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Automated SMS cron warnings)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 5px 8px; font-weight: 700;">Field Agent Network &amp; Commission</td>
+                            <td style="padding: 5px 8px; background: #ecfdf5; color: #047857; font-weight: 800;">&#10004; YES (Agent portal &amp; commission payout)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO</td>
+                            <td style="padding: 5px 8px; color: #d97706;">&#9888; PARTIAL (Toll agents)</td>
+                            <td style="padding: 5px 8px; color: #b91c1c;">&#10008; NO (Sales reps)</td>
+                        </tr>
+                        <tr style="background: #faf5ff;">
+                            <td style="padding: 6px 8px; font-weight: 800;">Core Market Positioning</td>
+                            <td style="padding: 6px 8px; background: #dcfce7; color: #065f46; font-weight: 900;">All-in-One Life Safety + Road Compliance ID</td>
+                            <td style="padding: 6px 8px; color: #475569;">Ambulance dispatch &amp; medical logistics</td>
+                            <td style="padding: 6px 8px; color: #475569;">Transport regulation &amp; union fee collection</td>
+                            <td style="padding: 6px 8px; color: #475569;">Developer KYC API background checks</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Bottom Summary & Signature -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1.5px solid #7c3aed; padding-top: 10px; font-size: 8.5px; color: #475569;">
+                    <div style="max-width: 65%;">
+                        <div style="font-weight: 800; color: #0f172a; margin-bottom: 2px;">STRATEGIC TAKEAWAY:</div>
+                        <div>MyVault holds a distinct defensible monopoly at the intersection of <strong>Emergency Life-Safety</strong>, <strong>Road Regulatory Compliance</strong>, and <strong>Agent-Distributed Digital Identity</strong> in Nigeria.</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-weight: 800; color: #7c3aed;">CONFIDENTIAL &bull; INTERNAL ADMIN INTELLIGENCE</div>
+                        <div>MyVault Ecosystem Nigeria &bull; https://myvault.com.ng</div>
+                    </div>
+                </div>
+            </div>
+            `;
+
+            document.body.appendChild(container);
+            await new Promise(r => setTimeout(r, 200));
+
+            const canvas = await window.html2canvas(container, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff'
+            });
+
+            const imgData = canvas.toDataURL('image/png', 1.0);
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const pdfWidth = 297;
+            const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight, '', 'FAST');
+            pdf.save('MyVault_Nigeria_Market_Competitor_Report.pdf');
+
+            document.body.removeChild(container);
+        } catch (err) {
+            console.error('Market Report PDF error:', err);
+            alert('Failed to generate Market Report PDF. Please try again.');
+        } finally {
+            if (btn) {
+                btn.innerHTML = origText;
+                btn.disabled = false;
+            }
+        }
+    }
+
+    function exportMarketReportCSV() {
+        const csvRows = [
+            ["Dimension / Capability", "MyVault", "Pre-Hospital / Health-Tech (ERA, LifeBank)", "Transport & Union Schemes (SafeRide, NUDRMON)", "B2B Identity (VerifyMe, Youverify)"],
+            ["App-Free Bystander Scan", "YES (Standard camera)", "NO (Requires app)", "YES (Vehicle QR)", "NO (API only)"],
+            ["Instant Next-of-Kin SMS + GPS", "YES (Instant auto-broadcast)", "PARTIAL (Manual dispatch)", "NO", "NO"],
+            ["Level 1 Medical Minimization", "YES (Blood/Allergy visible, NIN locked)", "PARTIAL (Stored in app)", "NO", "NO"],
+            ["Verified Trauma Hospitals", "YES (UCH, LUTH, NHA 24/7 lines)", "YES (Ambulance partners)", "NO", "NO"],
+            ["Crash Helmet / Windshield Decals", "YES (Reflective weatherproof)", "NO", "PARTIAL (Taxi cabs only)", "NO"],
+            ["Physical Smart PVC ID Card", "YES (Wallet smart ID)", "NO", "PARTIAL (Paper slips)", "NO"],
+            ["Anti-Screenshot / Dynamic Token", "YES (Live CVV token + stale alert)", "NO", "NO (Static easily cloned)", "NO"],
+            ["Digital Document Vault", "YES (AES-256 encrypted vault)", "NO", "PARTIAL (Union permits only)", "PARTIAL (Enterprise KYC)"],
+            ["14-Day Document Expiry Alerts", "YES (Automated SMS warnings)", "NO", "NO", "NO"],
+            ["Police / VIO Harassment Protection", "YES (Instant statutory verification)", "NO", "PARTIAL (Union dispute resolution)", "NO"],
+            ["Field Agent Network & Commission", "YES (Dedicated agent app & payouts)", "NO", "PARTIAL (Toll collectors)", "NO (Enterprise sales)"],
+            ["Strategic Market Positioning", "All-in-One Life Safety + Road Compliance ID", "Ambulance dispatch & logistics", "Transport regulation & dues", "Developer KYC API checks"]
+        ];
+
+        const csvContent = "data:text/csv;charset=utf-8," + csvRows.map(e => e.map(cell => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "MyVault_Nigeria_Market_Competitor_Report.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function printMarketReport() {
+        const tableHtml = document.getElementById('marketReportTableContainer').innerHTML;
+        const printWin = window.open('', '', 'width=1000,height=750');
+        printWin.document.write(`
+            <html>
+                <head>
+                    <title>MyVault Nigeria Market & Competitor Intelligence</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 24px; color: #0f172a; }
+                        h1 { font-size: 18px; margin-bottom: 4px; color: #7c3aed; }
+                        p { font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 16px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 10px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
+                        th { background: #0f172a; color: white; }
+                    </style>
+                </head>
+                <body>
+                    <h1>MYVAULT &bull; NIGERIA MARKET &amp; COMPETITOR INTELLIGENCE</h1>
+                    <p>Official Executive Comparison Report &bull; Printed on ${new Date().toLocaleDateString('en-GB')}</p>
+                    ${tableHtml}
+                </body>
+            </html>
+        `);
+        printWin.document.close();
+        printWin.focus();
+        setTimeout(() => {
+            printWin.print();
+            printWin.close();
+        }, 350);
     }
 
     function openRiderDocumentsModal(riderId) {

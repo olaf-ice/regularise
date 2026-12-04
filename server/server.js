@@ -21,7 +21,7 @@ const emergencySessions = new Map();
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 function generateSessionId() {
-    const digits = Math.floor(10000 + Math.random() * 90000);
+    const digits = crypto.randomInt(100000, 999999);
     return `MV-EMG-${digits}`;
 }
 
@@ -52,9 +52,10 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 if (IS_PRODUCTION) {
   if (!process.env.ENCRYPTION_KEY || process.env.ENCRYPTION_KEY.length !== 64) {
     console.error('❌ [SECURITY] Fatal: ENCRYPTION_KEY environment variable is missing or invalid in production.');
+    process.exit(1);
   }
   if (!process.env.ADMIN_PASSWORD_HASH && (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD === 'adminpass123')) {
-    console.warn('⚠️ [SECURITY] No custom ADMIN_PASSWORD set in production env. Using default secure bcrypt hash.');
+    console.error('⚠️ [SECURITY] ADMIN_PASSWORD or ADMIN_PASSWORD_HASH must be securely configured in production.');
   }
 }
 
@@ -206,7 +207,6 @@ app.use(helmet({
             scriptSrc: [
                 "'self'",
                 "'unsafe-inline'",
-                "'unsafe-eval'",
                 "https://js.paystack.co",
                 "https://cdn.jsdelivr.net",
                 "https://cdn.tailwindcss.com",
@@ -261,7 +261,7 @@ app.use(helmet({
 app.use((req, res, next) => {
     res.setHeader(
         'Permissions-Policy',
-        'camera=(self), microphone=(), geolocation=(self), payment=(self "https://js.paystack.co")'
+        'camera=(self), microphone=(), geolocation=(self), payment=(self "https://js.paystack.co"), interest-cohort=()'
     );
     next();
 });
@@ -608,6 +608,13 @@ const breakglassLimiter = rateLimit({
     max: 5, // max 5 emergency clinical unlock requests per 15 mins per IP
     keyGenerator: (req) => getClientIp(req),
     message: { success: false, message: 'Too many emergency unlock attempts. Please wait 15 minutes.' }
+});
+
+const emergencyGpsLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: 10, // max 10 GPS updates per 5 minutes per IP
+    keyGenerator: (req) => getClientIp(req),
+    message: { success: false, message: 'Too many location updates. Please wait.' }
 });
 
 const authLimiter = rateLimit({
@@ -971,11 +978,81 @@ async function saveToGoogleSheets(rider) {
     }
 }
 
-// --- SMS SERVICE (With PII & Secret Masking in Logs) ---
+// --- MULTI-GATEWAY SMS NOTIFICATION SERVICE (TERMII / TWILIO / LOCAL) ---
+function formatNigerianPhone(phone) {
+    if (!phone) return null;
+    let clean = String(phone).trim().replace(/[\s\-\(\)]/g, '');
+    if (clean.startsWith('+')) clean = clean.slice(1);
+    if (clean.startsWith('0') && clean.length === 11) {
+        clean = '234' + clean.slice(1);
+    } else if (!clean.startsWith('234') && clean.length === 10) {
+        clean = '234' + clean;
+    }
+    return clean;
+}
+
 async function sendSMS(phone, message) {
-    const maskedPhone = String(phone || '').replace(/(\d{4})\d+(\d{3})/, '$1****$2');
+    const rawPhone = String(phone || '').trim();
+    if (!rawPhone || !message) return false;
+    
+    const formattedPhone = formatNigerianPhone(rawPhone);
+    const maskedPhone = formattedPhone ? formattedPhone.replace(/(\d{4})\d+(\d{3})/, '$1****$2') : rawPhone;
+
+    // 1. Termii Integration (Preferred SMS Gateway for Nigeria with DND bypass)
+    const termiiKey = process.env.TERMII_API_KEY;
+    if (termiiKey) {
+        try {
+            const senderId = process.env.TERMII_SENDER_ID || 'MyVault';
+            const termiiRes = await axios.post('https://api.ng.termii.com/api/sms/send', {
+                to: formattedPhone,
+                from: senderId,
+                sms: message,
+                type: 'plain',
+                channel: 'dnd', // Priority emergency delivery: bypasses telecom DND filters in Nigeria
+                api_key: termiiKey
+            }, { timeout: 7000 });
+            
+            if (termiiRes.data && (termiiRes.data.code === 'ok' || termiiRes.data.message === 'Successfully Sent')) {
+                console.log(`[SMS-TERMII] Emergency notification delivered to: ${maskedPhone}`);
+                return true;
+            }
+        } catch (tErr) {
+            console.error('[SMS-TERMII] Delivery error:', tErr.response ? tErr.response.data : tErr.message);
+        }
+    }
+
+    // 2. Twilio Integration (International Fallback)
+    const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+    const twilioAuth = process.env.TWILIO_AUTH_TOKEN;
+    const twilioFrom = process.env.TWILIO_PHONE_NUMBER;
+    if (twilioSid && twilioAuth && twilioFrom) {
+        try {
+            const toE164 = formattedPhone ? `+${formattedPhone}` : rawPhone;
+            const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`;
+            const params = new URLSearchParams();
+            params.append('To', toE164);
+            params.append('From', twilioFrom);
+            params.append('Body', message);
+
+            const twilioRes = await axios.post(twilioUrl, params.toString(), {
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Authorization': 'Basic ' + Buffer.from(`${twilioSid}:${twilioAuth}`).toString('base64')
+                },
+                timeout: 7000
+            });
+            if (twilioRes.status === 200 || twilioRes.status === 201) {
+                console.log(`[SMS-TWILIO] Emergency notification delivered to: ${maskedPhone}`);
+                return true;
+            }
+        } catch (twErr) {
+            console.error('[SMS-TWILIO] Delivery error:', twErr.response ? twErr.response.data : twErr.message);
+        }
+    }
+
+    // 3. Fallback Dispatch Logger
     if (!IS_PRODUCTION) {
-        console.log(`[SMS-DEV] Dispatched message to: ${maskedPhone} (${message.length} chars)`);
+        console.log(`[SMS-DEV-SIMULATOR] Emergency notification dispatched to: ${maskedPhone} (${message.length} chars)\nContent: "${message}"`);
     } else {
         console.log(`[SMS] Notification dispatched to: ${maskedPhone}`);
     }
@@ -1027,14 +1104,19 @@ app.post('/api/admin/login', adminAuthLimiter, async (req, res) => {
     }
 
     const configuredUser = (process.env.ADMIN_USERNAME || 'admin').trim();
-    // Default fallback secure hash for 'MvAdmin!HLX3NWcTviaN' to guarantee immediate access even before Render env var sync
-    const DEFAULT_SECURE_ADMIN_HASH = '$2b$10$SeFiF1Y/3VhA3QFLQT6yRugE4ZJhQrwxRgUKOkq5w2iglCeuT6csG';
     const configuredPass = process.env.ADMIN_PASSWORD ? process.env.ADMIN_PASSWORD.trim() : null;
-    const configuredPassHash = process.env.ADMIN_PASSWORD_HASH || (!configuredPass ? DEFAULT_SECURE_ADMIN_HASH : null);
+    const configuredPassHash = process.env.ADMIN_PASSWORD_HASH || null;
 
-    if (IS_PRODUCTION && configuredPass === 'adminpass123') {
-        console.error('[SECURITY FATAL] Insecure default adminpass123 used in production. Access denied.');
-        return res.status(500).json({ success: false, message: 'Admin authentication requires a secure, non-default ADMIN_PASSWORD configured in production.' });
+    // Reject insecure defaults in any environment
+    if (configuredPass === 'adminpass123') {
+        console.error('[SECURITY FATAL] Insecure default admin password detected. Access denied.');
+        return res.status(500).json({ success: false, message: 'Admin authentication requires a secure ADMIN_PASSWORD in .env. The default is not allowed.' });
+    }
+
+    // Require at least one password source to be configured
+    if (!configuredPass && !configuredPassHash) {
+        console.error('[SECURITY FATAL] No ADMIN_PASSWORD or ADMIN_PASSWORD_HASH configured. Admin login disabled.');
+        return res.status(500).json({ success: false, message: 'Admin authentication is not configured. Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH in environment variables.' });
     }
 
     // Constant-time username matching
@@ -1047,17 +1129,11 @@ app.post('/api/admin/login', adminAuthLimiter, async (req, res) => {
     if (configuredPassHash) {
         isPassMatch = await bcrypt.compare(inputPass, configuredPassHash);
     } else if (configuredPass) {
-        if (IS_PRODUCTION && configuredPass === 'adminpass123') {
-            isPassMatch = false;
-        } else {
-            // Compare with constant-time comparison
-            const passMaxLen = Math.max(inputPass.length, configuredPass.length, 32);
-            const passBuf1 = Buffer.from(inputPass.padEnd(passMaxLen, ' '));
-            const passBuf2 = Buffer.from(configuredPass.padEnd(passMaxLen, ' '));
-            isPassMatch = crypto.timingSafeEqual(passBuf1, passBuf2);
-        }
-    } else if (!IS_PRODUCTION) {
-        isPassMatch = (inputPass === 'adminpass123');
+        // Compare with constant-time comparison
+        const passMaxLen = Math.max(inputPass.length, configuredPass.length, 32);
+        const passBuf1 = Buffer.from(inputPass.padEnd(passMaxLen, ' '));
+        const passBuf2 = Buffer.from(configuredPass.padEnd(passMaxLen, ' '));
+        isPassMatch = crypto.timingSafeEqual(passBuf1, passBuf2);
     }
 
     if (isUserMatch && isPassMatch) {
@@ -1115,7 +1191,7 @@ app.post('/api/admin/add-agent', authenticateAdminToken, async (req, res) => {
     try {
         const salt = await bcrypt.genSalt(10);
         const hashedPin = await bcrypt.hash(pin, salt);
-        const agentId = `AGT-${Math.floor(1000 + Math.random() * 9000)}`;
+        const agentId = `AGT-${crypto.randomInt(10000, 99999)}`;
 
         const newAgent = {
             agentId,
@@ -1622,11 +1698,11 @@ app.post('/api/agent/register-rider', authenticateAgentToken, [
         if (dbHelpers.getRiderByPhone(phone)) return res.status(400).json({ success: false, message: 'Phone number already registered' });
 
         // Generate random PIN if agent didn't provide one
-        const plainPin = req.body.pin || Math.floor(1000 + Math.random() * 9000).toString();
+        const plainPin = req.body.pin || crypto.randomInt(1000, 9999).toString();
         const salt = await bcrypt.genSalt(10);
         const hashedPin = await bcrypt.hash(plainPin, salt);
 
-        const riderId = `SID-${Math.floor(10000 + Math.random() * 90000)}`;
+        const riderId = `SID-${crypto.randomInt(100000, 999999)}`;
         const reference = `PAY-${Date.now()}`;
         
         const newRider = {
@@ -1733,13 +1809,36 @@ app.post('/api/emergency/create/:riderId', authLimiter, async (req, res) => {
         const sessionUrl = `${baseUrl}/emergency/${numericId}`;
 
         const clientIp = getClientIp(req);
-        let location = req.body.location || null;
-        if (location && location.latitude && location.longitude) {
-            const resolvedName = await reverseGeocodeCoords(location.latitude, location.longitude);
-            if (resolvedName) location.name = resolvedName;
-        } else if (!location || !location.name) {
-            const ipLocation = await traceIpToLocation(clientIp);
-            location = { name: ipLocation, ip: clientIp, type: 'ip_traced' };
+        const rawLoc = req.body && req.body.location && typeof req.body.location === 'object' ? req.body.location : null;
+        let location = null;
+
+        if (rawLoc && rawLoc.latitude !== undefined && rawLoc.longitude !== undefined) {
+            const lat = parseFloat(rawLoc.latitude);
+            const lng = parseFloat(rawLoc.longitude);
+            if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                const safeName = typeof rawLoc.name === 'string'
+                    ? rawLoc.name.replace(/[^\w\s,.-]/gi, '').slice(0, 80).trim()
+                    : '';
+                const resolvedName = await reverseGeocodeCoords(lat, lng);
+                location = {
+                    latitude: lat,
+                    longitude: lng,
+                    name: resolvedName || safeName || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+                    type: 'device_gps'
+                };
+            }
+        }
+
+        if (!location) {
+            const safeName = rawLoc && typeof rawLoc.name === 'string'
+                ? rawLoc.name.replace(/[^\w\s,.-]/gi, '').slice(0, 80).trim()
+                : '';
+            if (safeName) {
+                location = { name: safeName, ip: clientIp, type: 'reported' };
+            } else {
+                const ipLocation = await traceIpToLocation(clientIp);
+                location = { name: ipLocation, ip: clientIp, type: 'ip_traced' };
+            }
         }
 
         // Safe rider snapshot (strip PIN)
@@ -1782,9 +1881,13 @@ app.post('/api/emergency/create/:riderId', authLimiter, async (req, res) => {
 
 // ── GET /api/qr/token/:riderId ──────────────────────────────────────────────
 // Generates a short-lived signed dynamic QR token for digital app screens (anti-screenshot)
-app.get('/api/qr/token/:riderId', (req, res) => {
+app.get('/api/qr/token/:riderId', authLimiter, authenticateToken, (req, res) => {
     try {
         const { riderId } = req.params;
+        // Ownership check: only the rider themselves or an admin can generate QR tokens
+        if (req.user.riderId !== riderId && req.user.role !== 'admin') {
+            return res.status(403).json({ success: false, message: 'Unauthorized: You can only access your own QR token.' });
+        }
         const rider = dbHelpers.getRiderById(riderId);
         if (!rider) return res.status(404).json({ success: false, message: 'Rider not found' });
         
@@ -1914,22 +2017,36 @@ app.get('/scan/:riderId', async (req, res) => {
             reason: scanDetails.message || 'QR Code Scan'
         });
 
-        // Notify emergency contacts with appropriate context
-        const contacts = rider.emergencyContacts || [];
-        if (contacts.length === 0 && rider.emergencyContact) contacts.push(rider.emergencyContact);
-        
+        // ── Automated Emergency Contact Notification on QR Scan ─────────────
+        const contacts = Array.isArray(rider.emergencyContacts) ? [...rider.emergencyContacts] : [];
+        if (rider.emergencyContact && typeof rider.emergencyContact === 'object') {
+            contacts.push(rider.emergencyContact);
+        }
+        if (rider.emergencyContactPhone) {
+            contacts.push({ name: rider.emergencyContactName || 'Emergency Contact', phone: rider.emergencyContactPhone });
+        }
+
+        const seenPhones = new Set();
         contacts.forEach(contact => {
             if (contact && contact.phone) {
-                let alertHeader = '🚨 EMERGENCY SCAN';
-                if (scanDetails.status === 'screenshot') {
-                    alertHeader = '⚠️ EXPIRED / SCREENSHOT SCAN ALERT';
-                } else if (scanDetails.isPhysical) {
-                    alertHeader = `🚨 PHYSICAL ${scanDetails.tagLabel ? scanDetails.tagLabel.toUpperCase() : 'TAG'} SCAN`;
+                const phoneStr = String(contact.phone).trim();
+                if (phoneStr && !seenPhones.has(phoneStr)) {
+                    seenPhones.add(phoneStr);
+                    let alertHeader = '🚨 EMERGENCY ALERT';
+                    if (scanDetails.status === 'screenshot') {
+                        alertHeader = '⚠️ EXPIRED / SCREENSHOT SCAN ALERT';
+                    } else if (scanDetails.isPhysical) {
+                        alertHeader = `🚨 PHYSICAL ${scanDetails.tagLabel ? scanDetails.tagLabel.toUpperCase() : 'ID'} SCAN`;
+                    }
+                    const locNote = ipLocation && !ipLocation.startsWith('Local Network') ? ` near ${ipLocation}` : '';
+                    const victimName = rider.fullName || rider.name || 'Your relative';
+                    const msg = `${alertHeader}: ${victimName}'s MyVault Emergency ID was just scanned${locNote}. View live medical profile & status: ${sessionUrl}`;
+                    
+                    // Immediate automated async dispatch
+                    sendSMS(phoneStr, msg).catch(err => {
+                        console.error(`[SOS-SMS-FAIL] Failed to dispatch alert to ${phoneStr}:`, err.message);
+                    });
                 }
-                const locNote = ipLocation && !ipLocation.startsWith('Local Network') ? ` near ${ipLocation}` : '';
-                const msg = `${alertHeader}: ${rider.name}'s MyVault ID was just scanned${locNote}. ` +
-                            `View emergency profile: ${sessionUrl}`;
-                sendSMS(contact.phone, msg).catch(() => {});
             }
         });
 
@@ -1955,42 +2072,6 @@ app.get('/api/emergency/:sessionId', (req, res) => {
     const key = req.params.sessionId;
     let session = emergencySessions.get(key);
     if (!session && !isNaN(key)) session = emergencySessions.get(parseInt(key, 10));
-
-    // Fallback: If session was lost from memory (server restart, container sleep)
-    // or if accessed directly with a rider ID or numeric ID:
-    if (!session) {
-        let rider = dbHelpers.getRiderById(key);
-        if (!rider && !isNaN(key)) {
-            rider = dbHelpers.getRiderById(`RID-${key}`);
-        }
-        if (rider) {
-            const sessionId = generateSessionId();
-            const numericId = sessionId.replace('MV-EMG-', '');
-            const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
-            session = {
-                sessionId,
-                numericId,
-                riderId: rider.riderId,
-                sessionUrl: `${baseUrl}/emergency/${numericId}`,
-                createdAt: new Date().toISOString(),
-                location: null,
-                rider,
-                scanDetails: {
-                    scanType: 'physical_pvc',
-                    status: 'physical',
-                    isLive: true,
-                    isPhysical: true,
-                    tagLabel: 'Physical PVC ID Card',
-                    cvv: generateCardCvv(rider.riderId),
-                    message: '🏷️ AUTHENTIC PHYSICAL CREDENTIAL (Physical PVC ID Card)',
-                    scannedAt: new Date().toISOString()
-                }
-            };
-            emergencySessions.set(sessionId, session);
-            emergencySessions.set(numericId, session);
-            emergencySessions.set(key, session);
-        }
-    }
 
     if (!session) {
         return res.status(404).json({ success: false, message: 'Emergency session not found or expired' });
@@ -2199,23 +2280,111 @@ app.get(['/consent', '/disclaimer'], (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'consent.html'));
 });
 
-// ── Legacy SOS Endpoint (kept for ICE hub compatibility) ─────────────────────
-// POST /api/sos/:riderId  — alerts next of kin via SMS
-app.post('/api/sos/:riderId', authLimiter, async (req, res) => {
+// ── Automated Follow-up High-Accuracy GPS Alert Endpoint ──────────────────
+app.post('/api/emergency/:sessionId/update-gps', emergencyGpsLimiter, async (req, res) => {
     try {
-        const riderId = req.params.riderId;
-        const rider = dbHelpers.getRiderById(riderId);
-        
-        if (!rider) return res.status(404).json({ success: false, message: 'Rider not found' });
-        
-        const contacts = rider.emergencyContacts || [];
-        if (contacts.length === 0 && rider.emergencyContact) contacts.push(rider.emergencyContact);
-        
-        if (contacts.length === 0) {
-            return res.status(400).json({ success: false, message: 'No emergency contact on file for this rider.' });
+        const key = req.params.sessionId;
+        let session = emergencySessions.get(key);
+        if (!session && !isNaN(key)) session = emergencySessions.get(parseInt(key, 10));
+        if (!session) return res.status(404).json({ success: false, message: 'Emergency session not found' });
+
+        const { latitude, longitude, address } = req.body || {};
+        const lat = parseFloat(latitude);
+        const lng = parseFloat(longitude);
+
+        // Strict numeric & geographic boundary validation
+        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            return res.status(400).json({ success: false, message: 'Valid geographic coordinates required (-90..90, -180..180)' });
         }
 
-        const message = `URGENT: Someone has just accessed the Emergency Medical Profile for ${rider.name}. If this is unexpected, please try contacting them immediately.`;
+        // Sanitize human-readable address: alphanumeric, spaces and basic punctuation only, max 80 chars
+        const safeAddress = typeof address === 'string'
+            ? address.replace(/[^\w\s,.-]/gi, '').slice(0, 80).trim()
+            : '';
+
+        session.location = {
+            name: safeAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+            latitude: lat,
+            longitude: lng,
+            type: 'device_gps',
+            updatedAt: new Date().toISOString()
+        };
+
+        // Send one-time automated follow-up SMS with exact Google Maps pin
+        if (!session.gpsAlertSent) {
+            session.gpsAlertSent = true;
+            const rider = dbHelpers.getRiderById(session.riderId) || session.rider;
+            const contacts = Array.isArray(rider.emergencyContacts) ? [...rider.emergencyContacts] : [];
+            if (rider.emergencyContact && typeof rider.emergencyContact === 'object') contacts.push(rider.emergencyContact);
+            if (rider.emergencyContactPhone) contacts.push({ name: rider.emergencyContactName || 'Emergency Contact', phone: rider.emergencyContactPhone });
+
+            const mapsLink = `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+            const place = safeAddress ? ` near ${safeAddress}` : '';
+            const victimName = rider.fullName || rider.name || 'Your relative';
+            const msg = `📍 LIVE GPS LOCATION: Exact crash site coordinates captured for ${victimName}${place}. Google Maps pin: ${mapsLink}`;
+
+            const seen = new Set();
+            for (const contact of contacts) {
+                if (contact && contact.phone) {
+                    const p = String(contact.phone).trim();
+                    if (p && !seen.has(p)) {
+                        seen.add(p);
+                        sendSMS(p, msg).catch(e => console.error('[GPS-SMS-ERR]', e.message));
+                    }
+                }
+            }
+            console.log(`[SOS-GPS] Automated GPS coordinates sent to ${seen.size} emergency contacts for ${session.riderId}`);
+        }
+
+        res.json({ success: true, location: session.location });
+    } catch (err) {
+        console.error('Update GPS Error:', err);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+});
+
+// ── Emergency SOS Alert Endpoint (Session-Bound) ───────────────────────────
+// POST /api/sos/:idOrSession  — alerts next of kin via SMS
+app.post(['/api/sos/:idOrSession', '/api/sos/:riderId'], authLimiter, async (req, res) => {
+    try {
+        const param = req.params.idOrSession || req.params.riderId;
+        let targetRider = null;
+        let session = emergencySessions.get(param);
+        if (!session && !isNaN(param)) session = emergencySessions.get(parseInt(param, 10));
+
+        if (session) {
+            targetRider = dbHelpers.getRiderById(session.riderId) || session.rider;
+        } else {
+            // Verify there is an active session for this riderId or caller is authenticated
+            let hasActiveSession = false;
+            for (const [_, s] of emergencySessions.entries()) {
+                if (s && (s.riderId === param || s.sessionId === param || s.numericId === param)) {
+                    hasActiveSession = true;
+                    targetRider = dbHelpers.getRiderById(s.riderId) || s.rider;
+                    break;
+                }
+            }
+            if (!hasActiveSession) {
+                const callerRiderId = req.user?.riderId;
+                if (callerRiderId === param || req.user?.role === 'admin') {
+                    targetRider = dbHelpers.getRiderById(param);
+                }
+            }
+        }
+        
+        if (!targetRider) {
+            return res.status(403).json({ success: false, message: 'Active emergency session required to trigger SOS alert.' });
+        }
+        
+        const contacts = targetRider.emergencyContacts || [];
+        if (contacts.length === 0 && targetRider.emergencyContact) contacts.push(targetRider.emergencyContact);
+        
+        if (contacts.length === 0) {
+            return res.status(400).json({ success: false, message: 'No emergency contact on file for this profile.' });
+        }
+
+        const victimName = targetRider.fullName || targetRider.name || 'Citizen';
+        const message = `🚨 URGENT: Someone has just accessed the Emergency Medical Profile for ${victimName}. If this is unexpected, please try contacting them immediately.`;
         
         for (const contact of contacts) {
             if (contact && contact.phone) {
@@ -2247,7 +2416,15 @@ app.post('/api/profile/update/:riderId', authenticateToken, upload.fields([
         
         const userRiderId = String(req.user.riderId || '').trim().toUpperCase();
         const targetRiderId = String(targetRider.riderId || riderId).trim().toUpperCase();
-        if (req.user.role !== 'admin' && req.user.role !== 'agent' && userRiderId !== targetRiderId) {
+        const isOwner = userRiderId && userRiderId === targetRiderId;
+        const isAdmin = req.user.role === 'admin';
+        const isAssigneeAgent = req.user.role === 'agent' && (
+            (targetRider.registeredBy && targetRider.registeredBy === req.user.agentId) ||
+            (targetRider.agentPhone && targetRider.agentPhone === req.user.phone) ||
+            (targetRider.agentId && targetRider.agentId === req.user.agentId)
+        );
+
+        if (!isOwner && !isAdmin && !isAssigneeAgent) {
             return res.status(403).json({ success: false, message: 'Unauthorized profile update' });
         }
         const rider = targetRider;
@@ -2500,7 +2677,7 @@ app.post('/api/rider/forgot-pin', otpRequestLimiter, async (req, res) => {
     }
 
     const targetPhone = rider.phone;
-    const otp = Math.floor(100000 + Math.random() * 900000).toString(); // 6-digit OTP
+    const otp = crypto.randomInt(100000, 999999).toString(); // Cryptographically secure 6-digit OTP
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
     otpStore.set(targetPhone, { otp, expiresAt, attempts: 0 });
@@ -2509,7 +2686,7 @@ app.post('/api/rider/forgot-pin', otpRequestLimiter, async (req, res) => {
     const msg = `Your Regularise PIN reset OTP is ${otp}. It expires in 10 minutes.`;
     await sendSMS(targetPhone, msg);
     
-    res.json({ success: true, message: 'OTP sent successfully' });
+    res.json({ success: true, message: 'If the account exists, an OTP will be sent to the registered phone number.' });
 });
 
 app.post('/api/rider/verify-otp', otpVerifyLimiter, (req, res) => {
@@ -2710,7 +2887,7 @@ app.post('/api/register', registrationLimiter, [
         const salt = await bcrypt.genSalt(10);
         const hashedPin = await bcrypt.hash(pin, salt);
 
-        const riderId = `SID-${Math.floor(10000 + Math.random() * 90000)}`;
+        const riderId = `SID-${crypto.randomInt(100000, 999999)}`;
         const reference = isFreeRegistration ? `FREE-${Date.now()}` : `PAY-${Date.now()}`;
         
         const expiry = new Date();
@@ -2756,6 +2933,7 @@ app.post('/api/register', registrationLimiter, [
         }
 
         const token = jwt.sign({ riderId, tokenVersion: 1 }, JWT_SECRET, { expiresIn: '24h' });
+        setAuthCookie(res, 'auth_token', token, 24 * 60 * 60 * 1000);
 
         res.json({
             success: true, riderId, reference, token, isFree: isFreeRegistration,
@@ -2907,17 +3085,34 @@ app.post('/api/rider/update', authenticateToken, upload.fields([
     }
 });
 
-// 4. Verify Payment (Rate Limited)
+// 4. Verify Payment (Rate Limited & Authenticated / Reference-Protected)
 app.post('/api/payment/verify', paymentVerifyLimiter, async (req, res) => {
     const { reference, riderId } = req.body || {};
-    if (!reference && !riderId) {
-        return res.status(400).json({ success: false, message: 'Reference or Rider ID is required' });
+    const ref = String(reference || '').trim();
+    if (!ref) {
+        return res.status(400).json({ success: false, message: 'Payment reference is required.' });
     }
     try {
-        const rider = dbHelpers.getRiderById(riderId) || dbHelpers.findByReference(reference);
-        if (!rider) return res.status(404).json({ success: false, message: 'Rider not found' });
+        const rider = dbHelpers.findByReference(ref) || (riderId ? dbHelpers.getRiderById(String(riderId).trim()) : null);
+        if (!rider) return res.status(404).json({ success: false, message: 'Rider record not found.' });
 
-        const isPaid = await verifyPaystackPayment(reference);
+        // Ensure reference strictly matches if rider was looked up by ID
+        if (rider.reference && rider.reference !== ref) {
+            return res.status(400).json({ success: false, message: 'Payment reference does not match this account.' });
+        }
+
+        // If caller is authenticated, ensure they cannot verify another rider's account (unless admin)
+        const authTokens = getAuthTokens(req, 'auth_token');
+        for (const token of authTokens) {
+            try {
+                const user = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+                if (user && user.role !== 'admin' && user.riderId && user.riderId !== rider.riderId) {
+                    return res.status(403).json({ success: false, message: 'Unauthorized: Cannot verify payment for another account.' });
+                }
+            } catch (_) {}
+        }
+
+        const isPaid = await verifyPaystackPayment(ref);
         if (isPaid) {
             rider.status = 'Active';
             delete rider.paymentRequested;
@@ -3022,7 +3217,18 @@ app.get('/api/emergency/onetime/:linkId', async (req, res) => {
 
 app.get('/api/riders/:id/access-logs', authenticateToken, (req, res) => {
     try {
-        if (req.user.riderId !== req.params.id && req.user.role !== 'admin' && req.user.role !== 'agent') {
+        const targetRider = dbHelpers.getRiderById(req.params.id);
+        if (!targetRider) return res.status(404).json({ success: false, message: 'Rider not found' });
+
+        const isOwner = req.user.riderId === req.params.id;
+        const isAdmin = req.user.role === 'admin';
+        const isAssigneeAgent = req.user.role === 'agent' && (
+            (targetRider.registeredBy && targetRider.registeredBy === req.user.agentId) ||
+            (targetRider.agentPhone && targetRider.agentPhone === req.user.phone) ||
+            (targetRider.agentId && targetRider.agentId === req.user.agentId)
+        );
+
+        if (!isOwner && !isAdmin && !isAssigneeAgent) {
             return res.status(403).json({ success: false, message: 'Unauthorized' });
         }
         const logs = dbHelpers.getAccessLogs(req.params.id);

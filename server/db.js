@@ -103,7 +103,42 @@ db.exec(`
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL
   );
+  CREATE INDEX IF NOT EXISTS idx_riders_phone ON riders(phone);
+  CREATE INDEX IF NOT EXISTS idx_agents_phone ON agents(phone);
+  CREATE INDEX IF NOT EXISTS idx_access_logs_riderId ON access_logs(riderId);
+  CREATE INDEX IF NOT EXISTS idx_access_logs_timestamp ON access_logs(timestamp);
+  CREATE INDEX IF NOT EXISTS idx_emergency_links_riderId ON emergency_links(riderId);
+  CREATE INDEX IF NOT EXISTS idx_free_links_token ON free_registration_links(token);
+  CREATE INDEX IF NOT EXISTS idx_free_links_status ON free_registration_links(status);
 `);
+
+// Dynamic schema migration: ensure plateNumber and reference columns exist on riders for indexed lookups
+try {
+    const riderCols = db.prepare("PRAGMA table_info(riders)").all().map(c => c.name);
+    if (!riderCols.includes('plateNumber')) {
+        db.exec("ALTER TABLE riders ADD COLUMN plateNumber TEXT DEFAULT ''");
+        db.exec("CREATE INDEX IF NOT EXISTS idx_riders_plateNumber ON riders(plateNumber)");
+    }
+    if (!riderCols.includes('reference')) {
+        db.exec("ALTER TABLE riders ADD COLUMN reference TEXT DEFAULT ''");
+        db.exec("CREATE INDEX IF NOT EXISTS idx_riders_reference ON riders(reference)");
+    }
+    // Backfill any empty plateNumber or reference values
+    const backfillRows = db.prepare("SELECT riderId, data, plateNumber, reference FROM riders WHERE plateNumber = '' OR plateNumber IS NULL OR reference = '' OR reference IS NULL").all();
+    if (backfillRows.length > 0) {
+        const updateStmt = db.prepare("UPDATE riders SET plateNumber = COALESCE(?, plateNumber), reference = COALESCE(?, reference) WHERE riderId = ?");
+        for (const row of backfillRows) {
+            try {
+                const parsed = parseSecureData(row.data);
+                const pNum = parsed.plateNumber || parsed.bike?.plateNumber || parsed.vehicle?.plateNumber || '';
+                const ref = parsed.reference || '';
+                updateStmt.run(pNum, ref, row.riderId);
+            } catch (_) {}
+        }
+    }
+} catch (err) {
+    console.warn('Note on riders plateNumber/reference schema migration:', err.message);
+}
 
 // Dynamic schema migration: ensure enhanced clinical audit columns exist in access_logs
 try {
@@ -361,12 +396,14 @@ if (fs.existsSync(OLD_JSON_FILE)) {
 // Database helper functions
 const dbHelpers = {
     insertRider: (rider) => {
-        const stmt = db.prepare('INSERT INTO riders (riderId, phone, pin, data) VALUES (?, ?, ?, ?)');
-        stmt.run(rider.riderId, rider.phone, rider.pin, encryptData(JSON.stringify(rider)));
+        const pNum = rider.plateNumber || rider.bike?.plateNumber || rider.vehicle?.plateNumber || '';
+        const stmt = db.prepare('INSERT INTO riders (riderId, phone, pin, data, plateNumber, reference) VALUES (?, ?, ?, ?, ?, ?)');
+        stmt.run(rider.riderId, rider.phone, rider.pin, encryptData(JSON.stringify(rider)), pNum, rider.reference || '');
     },
     updateRider: (riderId, riderData) => {
-        const stmt = db.prepare('UPDATE riders SET data = ?, pin = ?, phone = ? WHERE riderId = ?');
-        stmt.run(encryptData(JSON.stringify(riderData)), riderData.pin, riderData.phone || '', riderId);
+        const pNum = riderData.plateNumber || riderData.bike?.plateNumber || riderData.vehicle?.plateNumber || '';
+        const stmt = db.prepare('UPDATE riders SET data = ?, pin = ?, phone = ?, plateNumber = ?, reference = ? WHERE riderId = ?');
+        stmt.run(encryptData(JSON.stringify(riderData)), riderData.pin, riderData.phone || '', pNum, riderData.reference || '', riderId);
     },
     insertWaitlist: (entry) => {
         const stmt = db.prepare('INSERT INTO waitlist (email, phone, wantsWhatsapp, timestamp) VALUES (?, ?, ?, ?)');
@@ -388,10 +425,28 @@ const dbHelpers = {
     },
     findRiderByQuery: (query) => {
         if (!query) return null;
-        const q = query.toLowerCase().replace(/[\s-]/g, '');
-        const stmt = db.prepare('SELECT * FROM riders');
-        for (const row of stmt.iterate()) {
-            const data = parseSecureData(row.data);
+        const raw = String(query).trim();
+        const q = raw.toLowerCase().replace(/[\s-]/g, '');
+
+        // 1. Indexed lookup by exact Rider ID / prefixed ID
+        let row = db.prepare('SELECT * FROM riders WHERE riderId = ?').get(raw);
+        if (!row && !raw.startsWith('RID-') && !raw.startsWith('SID-')) {
+            row = db.prepare('SELECT * FROM riders WHERE riderId = ? OR riderId = ?').get(`RID-${raw}`, `SID-${raw}`);
+        }
+        if (row) return parseSecureData(row.data);
+
+        // 2. Indexed lookup by Phone
+        row = db.prepare('SELECT * FROM riders WHERE phone = ?').get(raw);
+        if (row) return parseSecureData(row.data);
+
+        // 3. Indexed lookup by Plate Number
+        row = db.prepare('SELECT * FROM riders WHERE plateNumber = ?').get(raw);
+        if (row) return parseSecureData(row.data);
+
+        // 4. Bounded scan (up to 300 rows) with normalized comparison to prevent DoS
+        const stmt = db.prepare('SELECT * FROM riders LIMIT 300');
+        for (const r of stmt.iterate()) {
+            const data = parseSecureData(r.data);
             const rId = data.riderId ? data.riderId.toLowerCase().replace(/[\s-]/g, '') : '';
             const rIdBare = rId.replace(/^(rid|sid)/, '');
             const pNum = data.plateNumber ? data.plateNumber.toLowerCase().replace(/[\s-]/g, '') : '';
@@ -404,10 +459,17 @@ const dbHelpers = {
         return null;
     },
     findByReference: (reference) => {
-        const stmt = db.prepare('SELECT * FROM riders');
-        for (const row of stmt.iterate()) {
-            const data = parseSecureData(row.data);
-            if (data.reference === reference) {
+        if (!reference) return null;
+        const ref = String(reference).trim();
+        // 1. Indexed lookup by reference column
+        const row = db.prepare('SELECT * FROM riders WHERE reference = ?').get(ref);
+        if (row) return parseSecureData(row.data);
+
+        // 2. Fallback bounded scan (up to 200 rows) for any unmigrated records
+        const stmt = db.prepare('SELECT * FROM riders LIMIT 200');
+        for (const r of stmt.iterate()) {
+            const data = parseSecureData(r.data);
+            if (data.reference === ref) {
                 return data;
             }
         }

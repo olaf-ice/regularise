@@ -34,3 +34,7 @@ services:
         sync: false
       - key: ENCRYPTION_KEY
         sync: false
+      - key: TERMII_API_KEY
+        sync: false
+      - key: TERMII_SENDER_ID
+        value: MyVault
