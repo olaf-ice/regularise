@@ -4,7 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agent Dashboard - MyVault</title>
-    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <link rel="preconnect" href="https://js.paystack.co" crossorigin>
+    <link rel="preconnect" href="https://checkout.paystack.com" crossorigin>
+    <link rel="dns-prefetch" href="https://api.paystack.co">
+    <script src="https://js.paystack.co/v1/inline.js" async></script>
     <!-- Open Graph / WhatsApp / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://myvault.com.ng/">
@@ -272,6 +275,15 @@
                 
                 const data = await res.json();
                 if (data.success) {
+                    if (!window.PaystackPop) {
+                        await new Promise((resolve, reject) => {
+                            const start = Date.now();
+                            const t = setInterval(() => {
+                                if (window.PaystackPop) { clearInterval(t); resolve(); }
+                                else if (Date.now() - start > 12000) { clearInterval(t); reject(new Error('Paystack took too long to load. Please check your network.')); }
+                            }, 100);
+                        });
+                    }
                     // Open Paystack Inline Modal
                     const handler = PaystackPop.setup({
                         key: data.paystackPublicKey,

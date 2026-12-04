@@ -773,8 +773,9 @@ app.post('/api/auth/logout', (req, res) => {
 // Paystack Verification Helper
 async function verifyPaystackPayment(reference) {
     try {
-        const response = await axios.get(`https://api.paystack.co/transaction/verify/${reference}`, {
-            headers: { 'Authorization': `Bearer ${process.env.PAYSTACK_SECRET_KEY}` }
+        const response = await axios.get(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+            headers: { 'Authorization': `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
+            timeout: 10000
         });
         return response.data.status === true && response.data.data.status === 'success';
     } catch (err) {

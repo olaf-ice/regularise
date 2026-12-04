@@ -22,6 +22,9 @@
     <meta property="twitter:image" content="https://myvault.com.ng/assets/logo.png">
 
     <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="preconnect" href="https://js.paystack.co" crossorigin>
+    <link rel="preconnect" href="https://checkout.paystack.com" crossorigin>
+    <link rel="dns-prefetch" href="https://api.paystack.co">
     <link rel="stylesheet" href="css/style.css">
     <link href="/css/fonts.css" rel="stylesheet">
     <script src="js/theme.js"></script>
@@ -171,8 +174,30 @@
         </footer>
     </div>
 
-    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script src="https://js.paystack.co/v1/inline.js" async></script>
     <script>
+        function ensurePaystackLoaded(timeoutMs = 12000) {
+            if (window.PaystackPop) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const start = Date.now();
+                let script = document.querySelector('script[src*="js.paystack.co/v1/inline.js"]');
+                if (!script) {
+                    script = document.createElement('script');
+                    script.src = 'https://js.paystack.co/v1/inline.js';
+                    script.async = true;
+                    document.head.appendChild(script);
+                }
+                const check = setInterval(() => {
+                    if (window.PaystackPop) {
+                        clearInterval(check);
+                        resolve();
+                    } else if (Date.now() - start > timeoutMs) {
+                        clearInterval(check);
+                        reject(new Error('Paystack checkout took too long to load. Please check your network and try again.'));
+                    }
+                }, 100);
+            });
+        }
         const urlParams = new URLSearchParams(window.location.search);
         const freeToken = urlParams.get('free_token') || urlParams.get('token');
         let isValidFreeToken = false;
@@ -279,6 +304,9 @@
                         window.location.href = `upload-docs.html?id=${result.riderId}&ref=${result.reference}&type=${data.vehicleType || ''}&userType=${data.userType || ''}&free=true`;
                         return;
                     }
+
+                    btn.textContent = 'Opening Paystack Checkout...';
+                    await ensurePaystackLoaded();
 
                     const handler = PaystackPop.setup({
                         key: result.paystackPublicKey,

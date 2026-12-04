@@ -281,7 +281,10 @@
 </style>
     <script src="js/theme.js"></script>
     <link rel="stylesheet" href="css/theme.css">
-    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <link rel="preconnect" href="https://js.paystack.co" crossorigin>
+    <link rel="preconnect" href="https://checkout.paystack.com" crossorigin>
+    <link rel="dns-prefetch" href="https://api.paystack.co">
+    <script src="https://js.paystack.co/v1/inline.js" async></script>
 </head>
 <body>
     <!-- Dynamic Security Watermark -->
@@ -1403,7 +1406,29 @@
                     
                     if (rider.paymentRequested) {
                         document.getElementById('paywallOverlay').style.display = 'flex';
-                        document.getElementById('paywallBtn').onclick = function() {
+                        document.getElementById('paywallBtn').onclick = async function() {
+                            const pBtn = document.getElementById('paywallBtn');
+                            const origText = pBtn.textContent;
+                            if (!window.PaystackPop) {
+                                pBtn.disabled = true;
+                                pBtn.textContent = 'Loading Paystack...';
+                                try {
+                                    await new Promise((resolve, reject) => {
+                                        const start = Date.now();
+                                        const t = setInterval(() => {
+                                            if (window.PaystackPop) { clearInterval(t); resolve(); }
+                                            else if (Date.now() - start > 12000) { clearInterval(t); reject(new Error('Paystack took too long to load.')); }
+                                        }, 100);
+                                    });
+                                } catch (e) {
+                                    alert(e.message);
+                                    pBtn.disabled = false;
+                                    pBtn.textContent = origText;
+                                    return;
+                                }
+                                pBtn.disabled = false;
+                                pBtn.textContent = origText;
+                            }
                             const handler = PaystackPop.setup({
                                 key: data.paystackPublicKey,
                                 email: (rider.phone || 'user') + '@riderid.com',
