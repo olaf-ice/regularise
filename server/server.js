@@ -3026,7 +3026,7 @@ app.post('/api/register', registrationLimiter, [
             try {
                 authorizationUrl = await initializePaystackPayment({
                     email: `${cleanPhone}@riderid.com`,
-                    amountKobo: 3500 * 100,
+                    amountKobo: 5000 * 100,
                     reference,
                     callbackUrl,
                     metadata: { riderId, name: cleanName, phone: cleanPhone }
@@ -3255,7 +3255,7 @@ app.post('/api/payment/initialize', paymentVerifyLimiter, async (req, res) => {
 
         const authorizationUrl = await initializePaystackPayment({
             email,
-            amountKobo: 3500 * 100,
+            amountKobo: 5000 * 100,
             reference,
             callbackUrl,
             metadata: { riderId: rider.riderId }
