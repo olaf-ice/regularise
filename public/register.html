@@ -174,30 +174,7 @@
         </footer>
     </div>
 
-    <script src="https://js.paystack.co/v1/inline.js" async></script>
     <script>
-        function ensurePaystackLoaded(timeoutMs = 12000) {
-            if (window.PaystackPop) return Promise.resolve();
-            return new Promise((resolve, reject) => {
-                const start = Date.now();
-                let script = document.querySelector('script[src*="js.paystack.co/v1/inline.js"]');
-                if (!script) {
-                    script = document.createElement('script');
-                    script.src = 'https://js.paystack.co/v1/inline.js';
-                    script.async = true;
-                    document.head.appendChild(script);
-                }
-                const check = setInterval(() => {
-                    if (window.PaystackPop) {
-                        clearInterval(check);
-                        resolve();
-                    } else if (Date.now() - start > timeoutMs) {
-                        clearInterval(check);
-                        reject(new Error('Paystack checkout took too long to load. Please check your network and try again.'));
-                    }
-                }, 100);
-            });
-        }
         const urlParams = new URLSearchParams(window.location.search);
         const freeToken = urlParams.get('free_token') || urlParams.get('token');
         let isValidFreeToken = false;
@@ -300,36 +277,20 @@
                     localStorage.setItem('riderToken', result.token);
                     
                     if (result.isFree) {
-                        // Free registration bypasses Paystack payment modal completely!
+                        // Free registration bypasses Paystack checkout completely!
                         window.location.href = `upload-docs.html?id=${result.riderId}&ref=${result.reference}&type=${data.vehicleType || ''}&userType=${data.userType || ''}&free=true`;
                         return;
                     }
 
-                    btn.textContent = 'Opening Paystack Checkout...';
-                    await ensurePaystackLoaded();
+                    if (result.authorizationUrl) {
+                        btn.textContent = 'Redirecting to Paystack...';
+                        window.location.href = result.authorizationUrl;
+                        return;
+                    }
 
-                    const handler = PaystackPop.setup({
-                        key: result.paystackPublicKey,
-                        email: data.phone + "@riderid.com",
-                        amount: 3500 * 100, // Paystack amount is in kobo
-                        currency: 'NGN',
-                        ref: result.reference,
-                        metadata: {
-                            custom_fields: [
-                                { display_name: "Name", variable_name: "name", value: data.name },
-                                { display_name: "Phone", variable_name: "phone", value: data.phone }
-                            ]
-                        },
-                        callback: function(response) {
-                            window.location.href = `upload-docs.html?id=${result.riderId}&ref=${result.reference}&type=${data.vehicleType || ''}&userType=${data.userType || ''}`;
-                        },
-                        onClose: function() {
-                            alert('Transaction cancelled.');
-                            btn.disabled = false;
-                            btn.textContent = 'Proceed to Payment';
-                        }
-                    });
-                    handler.openIframe();
+                    alert('Payment checkout URL could not be generated. Please try again.');
+                    btn.disabled = false;
+                    btn.textContent = 'Proceed to Payment';
                 } else {
                     alert('Error: ' + result.message);
                     btn.disabled = false;

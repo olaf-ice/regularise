@@ -208,6 +208,7 @@ app.use(helmet({
                 "'self'",
                 "'unsafe-inline'",
                 "https://js.paystack.co",
+                "https://checkout.paystack.com",
                 "https://cdn.jsdelivr.net",
                 "https://cdn.tailwindcss.com",
                 "https://cdnjs.cloudflare.com"
@@ -231,6 +232,8 @@ app.use(helmet({
             connectSrc: [
                 "'self'",
                 "https://api.paystack.co",
+                "https://checkout.paystack.com",
+                "https://standard.paystack.co",
                 "https://nominatim.openstreetmap.org",
                 "https://api.allorigins.win",
                 "https://overpass-api.de",
@@ -240,12 +243,14 @@ app.use(helmet({
             frameSrc: [
                 "'self'",
                 "https://js.paystack.co",
+                "https://checkout.paystack.com",
+                "https://standard.paystack.co",
                 "https://docs.google.com",
                 "https://forms.gle"
             ],
             objectSrc: ["'none'"],
             baseUri: ["'self'"],
-            formAction: ["'self'", "https://api.paystack.co", "https://docs.google.com"]
+            formAction: ["'self'", "https://api.paystack.co", "https://checkout.paystack.com", "https://docs.google.com"]
         }
     },
     hsts: {
@@ -770,7 +775,36 @@ app.post('/api/auth/logout', (req, res) => {
     res.json({ success: true, message: 'Logged out successfully' });
 });
 
-// Paystack Verification Helper
+// Paystack Initialize & Verification Helpers (Standard Redirect Checkout)
+async function initializePaystackPayment({ email, amountKobo, reference, callbackUrl, metadata = {} }) {
+    const secret = process.env.PAYSTACK_SECRET_KEY;
+    if (!secret) {
+        throw new Error('PAYSTACK_SECRET_KEY is not configured on the server.');
+    }
+    const response = await axios.post(
+        'https://api.paystack.co/transaction/initialize',
+        {
+            email,
+            amount: amountKobo,
+            currency: 'NGN',
+            reference,
+            callback_url: callbackUrl,
+            metadata
+        },
+        {
+            headers: {
+                'Authorization': `Bearer ${secret}`,
+                'Content-Type': 'application/json'
+            },
+            timeout: 10000
+        }
+    );
+    if (!response.data || !response.data.status || !response.data.data || !response.data.data.authorization_url) {
+        throw new Error((response.data && response.data.message) || 'Failed to initialize Paystack checkout.');
+    }
+    return response.data.data.authorization_url;
+}
+
 async function verifyPaystackPayment(reference) {
     try {
         const response = await axios.get(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
@@ -1781,7 +1815,23 @@ app.post('/api/agent/register-rider', authenticateAgentToken, [
         const hashedPin = await bcrypt.hash(plainPin, salt);
 
         const riderId = `SID-${crypto.randomInt(100000, 999999)}`;
-        const reference = `PAY-${Date.now()}`;
+        const reference = `PAY-${Date.now()}-${crypto.randomInt(100, 999)}`;
+        const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+        const callbackUrl = `${baseUrl}/agent-dashboard.html?payment=success&riderId=${encodeURIComponent(riderId)}&name=${encodeURIComponent(name)}&ref=${encodeURIComponent(reference)}`;
+
+        let authorizationUrl = null;
+        try {
+            authorizationUrl = await initializePaystackPayment({
+                email: `${String(phone).replace(/\s+/g, '')}@riderid.com`,
+                amountKobo: 3000 * 100,
+                reference,
+                callbackUrl,
+                metadata: { riderId, riderName: name, riderPhone: phone, agentId: req.user.agentId }
+            });
+        } catch (payErr) {
+            console.error('Paystack Agent Init Error:', payErr.response ? payErr.response.data : payErr.message);
+            return res.status(502).json({ success: false, message: 'Could not connect to Paystack checkout. Please try again.' });
+        }
         
         const newRider = {
             riderId, name, phone, altPhone, address, dob, plateNumber: plateNumber || '',
@@ -1812,6 +1862,7 @@ app.post('/api/agent/register-rider', authenticateAgentToken, [
             success: true, 
             riderId, 
             reference, 
+            authorizationUrl,
             paystackPublicKey: process.env.PAYSTACK_PUBLIC_KEY,
             message: 'User registered successfully!' 
         });
@@ -2966,7 +3017,25 @@ app.post('/api/register', registrationLimiter, [
         const hashedPin = await bcrypt.hash(pin, salt);
 
         const riderId = `SID-${crypto.randomInt(100000, 999999)}`;
-        const reference = isFreeRegistration ? `FREE-${Date.now()}` : `PAY-${Date.now()}`;
+        const reference = isFreeRegistration ? `FREE-${Date.now()}` : `PAY-${Date.now()}-${crypto.randomInt(100, 999)}`;
+        let authorizationUrl = null;
+
+        if (!isFreeRegistration) {
+            const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+            const callbackUrl = `${baseUrl}/upload-docs.html?id=${encodeURIComponent(riderId)}&ref=${encodeURIComponent(reference)}&type=${encodeURIComponent(vehicleType || '')}&userType=${encodeURIComponent(userType || '')}`;
+            try {
+                authorizationUrl = await initializePaystackPayment({
+                    email: `${cleanPhone}@riderid.com`,
+                    amountKobo: 3500 * 100,
+                    reference,
+                    callbackUrl,
+                    metadata: { riderId, name: cleanName, phone: cleanPhone }
+                });
+            } catch (payErr) {
+                console.error('Paystack Register Init Error:', payErr.response ? payErr.response.data : payErr.message);
+                return res.status(502).json({ success: false, message: 'Could not connect to Paystack checkout. Please try again.' });
+            }
+        }
         
         const expiry = new Date();
         expiry.setMonth(expiry.getMonth() + 12);
@@ -3015,6 +3084,7 @@ app.post('/api/register', registrationLimiter, [
 
         res.json({
             success: true, riderId, reference, token, isFree: isFreeRegistration,
+            authorizationUrl,
             paystackPublicKey: process.env.PAYSTACK_PUBLIC_KEY
         });
     } catch (error) {
@@ -3160,6 +3230,41 @@ app.post('/api/rider/update', authenticateToken, upload.fields([
     } catch (error) {
         console.error('Update Error:', error);
         res.status(500).json({ success: false, message: 'Update failed' });
+    }
+});
+
+// Initialize Paystack Redirect Checkout (for paywall / profile payment requests)
+app.post('/api/payment/initialize', paymentVerifyLimiter, async (req, res) => {
+    try {
+        const riderId = String((req.body && req.body.riderId) || '').trim();
+        if (!riderId) {
+            return res.status(400).json({ success: false, message: 'Rider ID is required.' });
+        }
+        const rider = dbHelpers.getRiderById(riderId) || dbHelpers.findRiderByQuery(riderId);
+        if (!rider) {
+            return res.status(404).json({ success: false, message: 'Rider record not found.' });
+        }
+
+        const reference = `MV-${Date.now()}-${crypto.randomInt(1000, 9999)}`;
+        rider.reference = reference;
+        dbHelpers.updateRider(rider.riderId, rider);
+
+        const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+        const callbackUrl = `${baseUrl}/profile.html?q=${encodeURIComponent(rider.riderId)}&status=success&ref=${encodeURIComponent(reference)}`;
+        const email = `${String(rider.phone || 'user').replace(/\s+/g, '')}@riderid.com`;
+
+        const authorizationUrl = await initializePaystackPayment({
+            email,
+            amountKobo: 3500 * 100,
+            reference,
+            callbackUrl,
+            metadata: { riderId: rider.riderId }
+        });
+
+        res.json({ success: true, authorizationUrl, reference });
+    } catch (err) {
+        console.error('Paystack Initialize Error:', err.response ? err.response.data : err.message);
+        res.status(502).json({ success: false, message: 'Could not initialize Paystack checkout. Please try again.' });
     }
 });
 

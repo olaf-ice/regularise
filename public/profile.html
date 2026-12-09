@@ -281,10 +281,8 @@
 </style>
     <script src="js/theme.js"></script>
     <link rel="stylesheet" href="css/theme.css">
-    <link rel="preconnect" href="https://js.paystack.co" crossorigin>
     <link rel="preconnect" href="https://checkout.paystack.com" crossorigin>
     <link rel="dns-prefetch" href="https://api.paystack.co">
-    <script src="https://js.paystack.co/v1/inline.js" async></script>
 </head>
 <body>
     <!-- Dynamic Security Watermark -->
@@ -1409,41 +1407,25 @@
                         document.getElementById('paywallBtn').onclick = async function() {
                             const pBtn = document.getElementById('paywallBtn');
                             const origText = pBtn.textContent;
-                            if (!window.PaystackPop) {
-                                pBtn.disabled = true;
-                                pBtn.textContent = 'Loading Paystack...';
-                                try {
-                                    await new Promise((resolve, reject) => {
-                                        const start = Date.now();
-                                        const t = setInterval(() => {
-                                            if (window.PaystackPop) { clearInterval(t); resolve(); }
-                                            else if (Date.now() - start > 12000) { clearInterval(t); reject(new Error('Paystack took too long to load.')); }
-                                        }, 100);
-                                    });
-                                } catch (e) {
-                                    alert(e.message);
-                                    pBtn.disabled = false;
-                                    pBtn.textContent = origText;
+                            pBtn.disabled = true;
+                            pBtn.textContent = 'Redirecting to Paystack...';
+                            try {
+                                const initRes = await fetch('/api/payment/initialize', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ riderId: rider.riderId || query })
+                                });
+                                const initData = await initRes.json();
+                                if (initData && initData.success && initData.authorizationUrl) {
+                                    window.location.href = initData.authorizationUrl;
                                     return;
                                 }
-                                pBtn.disabled = false;
-                                pBtn.textContent = origText;
+                                alert((initData && initData.message) || 'Could not start Paystack checkout.');
+                            } catch (e) {
+                                alert('Connection error while starting payment.');
                             }
-                            const handler = PaystackPop.setup({
-                                key: data.paystackPublicKey,
-                                email: (rider.phone || 'user') + '@riderid.com',
-                                amount: 3500 * 100, // 3500 NGN in kobo
-                                currency: 'NGN',
-                                reference: 'MV_' + Math.floor((Math.random() * 1000000000) + 1),
-                                callback: function(response) {
-                                    alert('Payment complete! Redirecting to verify...');
-                                    window.location.href = '?q=' + (rider.riderId || query) + '&status=success&ref=' + response.reference;
-                                },
-                                onClose: function() {
-                                    alert('Transaction cancelled. You must pay to access your profile.');
-                                }
-                            });
-                            handler.openIframe();
+                            pBtn.disabled = false;
+                            pBtn.textContent = origText;
                         };
                         return; // Stop rendering the rest of the profile until paid
                     }

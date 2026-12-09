@@ -4,10 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agent Dashboard - MyVault</title>
-    <link rel="preconnect" href="https://js.paystack.co" crossorigin>
     <link rel="preconnect" href="https://checkout.paystack.com" crossorigin>
     <link rel="dns-prefetch" href="https://api.paystack.co">
-    <script src="https://js.paystack.co/v1/inline.js" async></script>
     <!-- Open Graph / WhatsApp / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://myvault.com.ng/">
@@ -274,42 +272,10 @@
                 });
                 
                 const data = await res.json();
-                if (data.success) {
-                    if (!window.PaystackPop) {
-                        await new Promise((resolve, reject) => {
-                            const start = Date.now();
-                            const t = setInterval(() => {
-                                if (window.PaystackPop) { clearInterval(t); resolve(); }
-                                else if (Date.now() - start > 12000) { clearInterval(t); reject(new Error('Paystack took too long to load. Please check your network.')); }
-                            }, 100);
-                        });
-                    }
-                    // Open Paystack Inline Modal
-                    const handler = PaystackPop.setup({
-                        key: data.paystackPublicKey,
-                        email: payload.phone + "@riderid.com",
-                        amount: 3000 * 100, // Agent pays 3000 NGN
-                        currency: 'NGN',
-                        ref: data.reference,
-                        metadata: {
-                            custom_fields: [
-                                { display_name: "Agent Name", variable_name: "agent_name", value: agentName || "Agent" },
-                                { display_name: "Rider Name", variable_name: "rider_name", value: payload.name },
-                                { display_name: "Rider Phone", variable_name: "rider_phone", value: payload.phone }
-                            ]
-                        },
-                        callback: function(response) {
-                            alert('Payment successful! Now please upload the documents.');
-                            document.getElementById('registerForm').reset();
-                            loadDashboard();
-                            openModal(data.riderId, payload.name); 
-                        },
-                        onClose: function() {
-                            alert('Transaction cancelled. You must pay ₦3,000 before you can upload documents for this rider.');
-                        }
-                    });
-                    
-                    handler.openIframe();
+                if (data.success && data.authorizationUrl) {
+                    btn.textContent = 'Redirecting to Paystack...';
+                    window.location.href = data.authorizationUrl;
+                    return;
                 } else {
                     alert(data.message || 'Registration failed');
                 }
@@ -373,8 +339,30 @@
             }
         });
 
-        // Init
-        loadDashboard();
+        // Handle Paystack redirect return
+        (async function handlePaystackReturn() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('payment') === 'success' && params.get('riderId')) {
+                const riderId = params.get('riderId');
+                const riderName = params.get('name') || riderId;
+                const ref = params.get('ref') || params.get('reference');
+                if (ref) {
+                    try {
+                        await fetch('/api/payment/verify', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ reference: ref, riderId })
+                        });
+                    } catch (_) {}
+                }
+                window.history.replaceState({}, document.title, window.location.pathname);
+                await loadDashboard();
+                alert('Payment successful! Now please upload the documents.');
+                openModal(riderId, riderName);
+                return;
+            }
+            loadDashboard();
+        })();
     </script>
 
 
