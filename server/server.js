@@ -1763,8 +1763,8 @@ app.get('/api/agent/dashboard', authenticateAgentToken, (req, res) => {
         // Find users onboarded by this agent
         const onboardedUsers = allRiders.filter(r => r.onboardedBy === agentId);
         
-        // Calculate commission (e.g. 500 per user)
-        const commissionPerUser = 500;
+        // Calculate commission (₦1,000 per user: ₦5,000 retail - ₦4,000 wholesale agent rate)
+        const commissionPerUser = 1000;
         const totalCommission = onboardedUsers.length * commissionPerUser;
 
         // Strip sensitive info from the list sent to agent (only names, status, reference)
@@ -1823,7 +1823,7 @@ app.post('/api/agent/register-rider', authenticateAgentToken, [
         try {
             authorizationUrl = await initializePaystackPayment({
                 email: `${String(phone).replace(/\s+/g, '')}@riderid.com`,
-                amountKobo: 3000 * 100,
+                amountKobo: 4000 * 100,
                 reference,
                 callbackUrl,
                 metadata: { riderId, riderName: name, riderPhone: phone, agentId: req.user.agentId }
