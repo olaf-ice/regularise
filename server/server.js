@@ -2417,7 +2417,7 @@ app.post('/api/emergency/:sessionId/update-gps', emergencyGpsLimiter, async (req
         if (!session && !isNaN(key)) session = emergencySessions.get(parseInt(key, 10));
         if (!session) return res.status(404).json({ success: false, message: 'Emergency session not found' });
 
-        const { latitude, longitude, address } = req.body || {};
+        const { latitude, longitude, address, locationName } = req.body || {};
         const lat = parseFloat(latitude);
         const lng = parseFloat(longitude);
 
@@ -2427,8 +2427,9 @@ app.post('/api/emergency/:sessionId/update-gps', emergencyGpsLimiter, async (req
         }
 
         // Sanitize human-readable address: alphanumeric, spaces and basic punctuation only, max 80 chars
-        const safeAddress = typeof address === 'string'
-            ? address.replace(/[^\w\s,.-]/gi, '').slice(0, 80).trim()
+        const rawAddr = address || locationName;
+        const safeAddress = typeof rawAddr === 'string'
+            ? rawAddr.replace(/[^\w\s,.-]/gi, '').slice(0, 80).trim()
             : '';
 
         session.location = {
