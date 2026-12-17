@@ -1600,7 +1600,8 @@
 
                 // Medical (Level 1 Emergency Profile)
                 if (rider.medical) {
-                    safeSetText('bloodGroup', rider.medical.bloodGroup || '---');
+                    const refusesBlood = rider.medical.refusesBloodTransfusion === true || rider.medical.refusesBloodTransfusion === 'true';
+                    safeSetText('bloodGroup', (rider.medical.bloodGroup || '---') + (refusesBlood ? ' (🚨 NO BLOOD)' : ''));
                     safeSetText('genotype', rider.medical.genotype || '---');
 
                     const allergies = rider.medical.allergies || 'None reported';
@@ -1617,7 +1618,7 @@
                     safeSetText('iceConditions', rider.medical.conditions || 'None reported');
                     safeSetText('iceMedications', rider.medical.medications || 'None reported');
 
-                    if (rider.medical.refusesBloodTransfusion) {
+                    if (refusesBlood) {
                         safeSetDisplay('noBloodBanner', 'block');
                     }
                     if (rider.medical.advanceDirectiveStatement) {
